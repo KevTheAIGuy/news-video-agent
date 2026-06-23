@@ -1,0 +1,7 @@
+# Python dependencies for the pipeline scripts.
+# Install with:  pip install -r requirements.txt
+# Then install the headless browser Chromium used for the GSAP b-roll fallback:
+#   python -m playwright install chromium
+
+pillow>=10.0
+playwright>=1.40

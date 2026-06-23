@@ -1,0 +1,47 @@
+# ---- secrets: NEVER commit ----
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+credentials*
+*secret*
+*.token
+
+# ---- dependencies / build caches (regenerated locally) ----
+remotion/node_modules/
+remotion/build/
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ---- generated media + per-video working files ----
+# Each run creates projects/<slug>/ with large regenerable media. Keep your
+# own sources if you want, but don't commit the heavy renders by default.
+projects/*/talking_head.mp4
+projects/*/vo.mp3
+projects/*/music.mp3
+projects/*/overlay.mov
+projects/*/captions.ass
+projects/*/final.mp4
+projects/*/words.json
+projects/*/broll/
+projects/*/sfx/
+projects/*/assets/
+projects/*/_assets/
+projects/*/_qc/
+projects/*/_pip/
+projects/*/remotion/_props_*.json
+projects/*/remotion/public_*/
+
+# keep the example project's source files (negated patterns above already allow
+# *.json/*.txt/*.md in projects/example/ since they aren't matched here)
+
+# ---- OS / editor noise ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

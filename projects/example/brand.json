@@ -1,0 +1,19 @@
+{
+  "name": "Your Brand",
+  "wordmark": ["YOUR", "BRAND"],
+  "logo": null,
+  "colors": {
+    "accent": "#C9A227",
+    "accent2": "#E6C65A",
+    "dark_bg": "#0A1430",
+    "card": "#1E3A8A",
+    "mist": "#E7ECF7",
+    "text": "#FFFFFF",
+    "ink": "#0A1430"
+  },
+  "font": "Arial",
+  "cta": {
+    "headline": "FOLLOW FOR DAILY AI NEWS",
+    "sub": "New drop every morning"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "_comment": "EXAMPLE timeline. The agent generates this from the real VO word-timings (words.json). Durations/starts here are illustrative. brolls = full-screen cutaways; overlay = transparent graphics over the talking head; sfx hit on motion; no gap >4s without motion.",
+  "duration": 47.8,
+  "cta_start": 41.6,
+  "avatar_crop_x": 1166,
+  "brolls": [
+    {"file": "scene1.mp4", "start": 10.0, "dur": 4.8, "engine": "remotion", "template": "big-stat"},
+    {"file": "scene2.mp4", "start": 22.4, "dur": 5.0, "engine": "remotion", "template": "kinetic-title"},
+    {"file": "scene3.mp4", "start": 30.0, "dur": 6.5, "engine": "remotion", "template": "big-stat"}
+  ],
+  "overlay": {
+    "file": "overlay.mov",
+    "segments": [
+      {"fromMs": 2000, "toMs": 5800, "step": "AI", "title": "Today's biggest AI story", "badge": "Daily"},
+      {"fromMs": 16600, "toMs": 20200, "step": "FREE", "title": "Cheaper to build on", "badge": "For everyone"},
+      {"fromMs": 37600, "toMs": 41000, "step": "SHIP", "title": "Faster, cheaper, easier", "badge": "Ride the wave"}
+    ]
+  },
+  "music": {"file": "music.mp3", "vol": 0.13},
+  "sfx": [
+    {"file": "sfx/swipe.mp3", "t": 10.0, "vol": 0.30},
+    {"file": "sfx/success.mp3", "t": 11.6, "vol": 0.30},
+    {"file": "sfx/whoosh_impact.mp3", "t": 41.6, "vol": 0.32}
+  ]
+}

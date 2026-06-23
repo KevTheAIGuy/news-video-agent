@@ -1,0 +1,15 @@
+{
+  "_comment": "Your HeyGen Avatar V look pool. Generate this automatically with: python scripts/build_avatar_pool.py (after setting HEYGEN_API_KEY). Each entry is one HeyGen avatar 'look' the pipeline rotates through. Replace the placeholders below with your own look IDs, or just run the script.",
+  "pool": [
+    {
+      "id": "YOUR_HEYGEN_LOOK_ID_1",
+      "name": "Your Look 1",
+      "group": "Your Avatar Group"
+    },
+    {
+      "id": "YOUR_HEYGEN_LOOK_ID_2",
+      "name": "Your Look 2",
+      "group": "Your Avatar Group"
+    }
+  ]
+}

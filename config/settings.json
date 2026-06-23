@@ -1,0 +1,9 @@
+{
+  "voice_id": "YOUR_ELEVENLABS_VOICE_ID",
+  "voice_name": "Your Voice",
+  "model": "eleven_multilingual_v2",
+  "stability": 0.5,
+  "similarity": 0.85,
+  "motion_prompt": "Confident, friendly expert speaking directly to camera. Natural, purposeful hand gestures that emphasize key points, warm energetic delivery, occasional nods, relaxed posture.",
+  "fallback_look_id": "YOUR_HEYGEN_AVATAR_LOOK_ID"
+}

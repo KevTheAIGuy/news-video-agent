@@ -1,0 +1,15 @@
+{
+  "name": null,
+  "wordmark": null,
+  "logo": null,
+  "colors": {
+    "accent": "#3D7BC7",
+    "accent2": "#6EA9EC",
+    "dark_bg": "#0B0F17",
+    "card": "#24272E",
+    "mist": "#EAF1FB",
+    "text": "#FFFFFF",
+    "ink": "#14161A"
+  },
+  "cta": { "headline": "LEARN MORE", "sub": "Tap the link below" }
+}
