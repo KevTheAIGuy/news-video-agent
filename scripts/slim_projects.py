@@ -6,7 +6,7 @@ Each `projects/<slug>/` run accumulates heavy, fully-regenerable intermediates
 files, render scratch). This drops ONLY those, and ALWAYS keeps:
   - final.mp4            (the deliverable; not byte-reproducible)
   - every authored source: script.txt, spec.json, brand.json, broll-notes.md,
-    words.json, broll/*.html, remotion/scene*.json, assets/*
+    words.json, broll/*.html, scenes/*.json, assets/*
 
 It NEVER deletes a whole project folder and NEVER touches a source file, so it
 can't destroy authored work. Dry-run by default; pass --apply to act.
@@ -25,9 +25,9 @@ PROJECTS = ENGINE / "projects"
 # Heavy, regenerable intermediates that are safe to drop. final.mp4 and any
 # source/text/json (except the render-scratch globs below) are always kept.
 DROP_FILES = ["talking_head.mp4", "vo.mp3", "music.mp3", "overlay.mov", "captions.ass"]
-DROP_GLOBS = ["broll/*.mp4", "broll/gsap.min.js", "remotion/_props_*.json"]
-DROP_DIRS = ["sfx", "_assets", "remotion/public_overlay"]
-DROP_DIR_GLOBS = ["remotion/public_*"]
+DROP_GLOBS = ["broll/*.mp4", "broll/gsap.min.js"]
+DROP_DIRS = ["sfx", "_assets", "hf"]  # hf/ = staged HyperFrames scene projects, fully regenerable
+DROP_DIR_GLOBS = []
 
 
 def targets(proj: Path):

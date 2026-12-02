@@ -1,9 +1,14 @@
 {
   "voice_id": "YOUR_ELEVENLABS_VOICE_ID",
   "voice_name": "Your Voice",
-  "model": "eleven_multilingual_v2",
+  "voice_account": "shared",
+  "model": "eleven_v4",
   "stability": 0.5,
   "similarity": 0.85,
+  "post_atempo": 1.12,
   "motion_prompt": "Confident, friendly expert speaking directly to camera. Natural, purposeful hand gestures that emphasize key points, warm energetic delivery, occasional nods, relaxed posture.",
-  "fallback_look_id": "YOUR_HEYGEN_AVATAR_LOOK_ID"
+  "fallback_look_id": "YOUR_HEYGEN_AVATAR_LOOK_ID",
+  "short_look_id": "YOUR_HEYGEN_AVATAR_6_LOOK_ID",
+  "short_engine": "heygen-avatar-6",
+  "short_motion_prompt": "Seated at desk height, facing camera head-on. Warm, energetic delivery with natural hand gestures that land on key words; small nods; relaxed shoulders; no leaning out of frame."
 }

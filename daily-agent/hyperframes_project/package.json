@@ -1,0 +1,13 @@
+{
+  "name": "ainews-hyperframes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hyperframes composition for the daily AI News avatar clip.",
+  "scripts": {
+    "render": "npx hyperframes render --composition main --props data/today.json --output dist/out.mp4 --width 1080 --height 1920 --fps 30",
+    "preview": "npx hyperframes preview --composition main"
+  },
+  "dependencies": {
+    "hyperframes": "^0.6.67"
+  }
+}

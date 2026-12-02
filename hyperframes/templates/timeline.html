@@ -1,0 +1,204 @@
+<!doctype html>
+<!-- timeline — progress rail with a you-are-here marker.
+     content: { title?, beats:[{label, sub?}], hereIndex? }
+     9x16: the rail runs DOWN the left, labels to the right of it.
+     16x9: the same rail runs ACROSS the frame, labels centred under each node.
+     Only the run axis, a handful of type sizes and the node/ring diameters branch;
+     the build, the dimming and every tween are shared. Entrances only; ends settled. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      #root { position: relative; overflow: hidden; }
+      #glow { position: absolute; inset: 0; }
+      #title { position: absolute; font-weight: 800; line-height: 1.08; }
+      .spine { position: absolute; border-radius: 3px; }
+      .node { position: absolute; border-radius: 50%; box-sizing: border-box; }
+      .ring { position: absolute; border-radius: 50%; box-sizing: border-box; }
+      .row { position: absolute; }
+      .lab { font-weight: 700; line-height: 1.15; }
+      .sub { line-height: 1.2; }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="glow"></div>
+      <div id="title"></div>
+      <div id="stage"></div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C, F = HF.font;
+        var HZ = !HF.vertical;              // landscape runs the rail across
+        var SB = HF.safeBox();
+        var c = Object.assign({
+          title: "",
+          beats: [{ label: "Step one" }, { label: "Step two" }, { label: "Step three" }],
+          hereIndex: null
+        }, HF.content);
+
+        var beats = (c.beats && c.beats.length ? c.beats : [{ label: "Step one" }]).slice(0, 5);
+        var n = beats.length;
+        var here = (c.hereIndex == null) ? -1 : Math.round(Number(c.hereIndex));
+        if (!(here >= 0 && here < n)) here = -1;
+
+        /* AXIS is the rail's fixed coordinate: its x when vertical, its y when
+           landscape. p0/p1 are the first and last node along the run axis. */
+        var AXIS = HF.pick(170, 390);
+        var col = SB.w / n;                                   // landscape label column
+        var p0 = HZ ? SB.x + col / 2 : (c.title ? 500 : 340);
+        var p1 = HZ ? SB.right - col / 2 : 1230;
+        var step = n > 1 ? (p1 - p0) / (n - 1) : 0;
+        var pOf = function (i) { return n > 1 ? p0 + i * step : (p0 + p1) / 2; };
+        var hereP = here >= 0 ? pOf(here) : (p0 + p1) / 2;
+        var xOf = function (i) { return HZ ? pOf(i) : AXIS; };
+        var yOf = function (i) { return HZ ? AXIS : pOf(i); };
+
+        var root = document.getElementById("root");
+        root.style.background = C.dark_bg;
+        // Landscape pushes the wash down the frame so the lower half is not dead space.
+        document.getElementById("glow").style.backgroundImage =
+          "radial-gradient(circle at " + (HZ ? hereP : AXIS) + "px " +
+          (HZ ? AXIS + 90 : hereP) + "px, " +
+          HF.rgba(C.accent, 0.22) + ", transparent " + HF.pick(46, 60) + "%)";
+
+        var title = document.getElementById("title");
+        if (c.title) {
+          Object.assign(title.style, {
+            fontFamily: F, fontSize: HF.px(64, 56), color: C.text,
+            left: HF.px(170, SB.x), top: HF.px(210, 104),
+            width: HF.px(790, SB.w), textAlign: HZ ? "center" : "left"
+          });
+          title.textContent = c.title;
+        } else {
+          title.style.display = "none";
+        }
+
+        var stage = document.getElementById("stage");
+
+        // One rail geometry, two axes. len runs along the axis, 6px across it.
+        function rail(from, len) {
+          return HZ
+            ? { left: from + "px", top: (AXIS - 3) + "px", width: len + "px", height: "6px" }
+            : { left: (AXIS - 3) + "px", top: from + "px", width: "6px", height: len + "px" };
+        }
+        var grow = HZ
+          ? { scaleX: 0, transformOrigin: "left center" }
+          : { scaleY: 0, transformOrigin: "top center" };
+
+        // Base rail: the whole path, quiet.
+        var spine = HF.el("div", "spine", Object.assign(
+          rail(pOf(0), Math.max(1, pOf(n - 1) - pOf(0))),
+          { background: HF.rgba(C.mist, 0.18) }));
+        stage.appendChild(spine);
+
+        // Travelled portion, accent — only when there is a here-marker past the first beat.
+        var fill = null;
+        if (here > 0) {
+          fill = HF.el("div", "spine", Object.assign(
+            rail(pOf(0), hereP - pOf(0)), { background: C.accent }));
+          stage.appendChild(fill);
+        }
+
+        var LAB_W = HF.pick(760, col - 36);
+        var nodes = [], rows = [], ring = null;
+        for (var i = 0; i < n; i++) {
+          var isHere = (i === here);
+          var d = isHere ? HF.pick(48, 44) : HF.pick(26, 24);
+          var node = HF.el("div", "node", {
+            left: xOf(i) + "px", top: yOf(i) + "px",
+            width: d + "px", height: d + "px",
+            background: isHere ? C.accent : C.card,
+            border: isHere ? "0" : ("5px solid " + HF.rgba(C.accent2, 0.55)),
+            boxShadow: isHere ? ("0 0 46px " + HF.rgba(C.accent, 0.75)) : "none"
+          });
+          stage.appendChild(node);
+          nodes.push(node);
+
+          if (isHere) {
+            ring = HF.el("div", "ring", {
+              left: xOf(i) + "px", top: yOf(i) + "px",
+              width: HF.px(116, 96), height: HF.px(116, 96),
+              border: "4px solid " + HF.rgba(C.accent2, 0.55)
+            });
+            stage.appendChild(ring);
+            gsap.set(ring, { xPercent: -50, yPercent: -50 });
+          }
+
+          // Vertical: label sits beside the node. Landscape: centred under it.
+          var row = HF.el("div", "row", HZ
+            ? { left: (pOf(i) - LAB_W / 2) + "px", top: (AXIS + 58) + "px",
+                width: LAB_W + "px", textAlign: "center" }
+            : { left: "250px", top: pOf(i) + "px", width: LAB_W + "px" });
+          var lab = HF.el("div", "lab", {
+            fontFamily: F, fontSize: HF.px(46, 38), color: C.text
+          }, beats[i].label || "");
+          row.appendChild(lab);
+          if (beats[i].sub) {
+            row.appendChild(HF.el("div", "sub", {
+              fontFamily: F, fontSize: HF.px(32, 28), color: C.mist,
+              marginTop: HF.px(10, 6)
+            }, beats[i].sub));
+          }
+          stage.appendChild(row);
+          rows.push(row);
+
+          gsap.set(node, { xPercent: -50, yPercent: -50 });
+          gsap.set(row, { yPercent: HF.pick(-50, 0),
+                          opacity: here < 0 || isHere ? 1 : 0.55 });
+        }
+
+        var tl = gsap.timeline({ paused: true });
+
+        if (c.title) tl.from(title, { y: 28, opacity: 0, duration: 0.6, ease: "power3.out" }, 0.18);
+
+        tl.from(spine, Object.assign({ duration: 0.85, ease: "power2.inOut" }, grow),
+          c.title ? 0.6 : 0.25);
+
+        // Labels slide in off the rail: from the left when it runs down, from below when across.
+        var slideFrom = HZ ? { y: 20, opacity: 0 } : { x: -20, opacity: 0 };
+        var t0 = c.title ? 1.35 : 1.0, stag = 0.17, lastLabel = t0;
+        for (var j = 0; j < n; j++) {
+          var at = t0 + j * stag;
+          lastLabel = at + 0.06;
+          if (j !== here) {
+            tl.from(nodes[j], { scale: 0, opacity: 0, duration: 0.42, ease: "back.out(2.2)" }, at);
+          }
+          tl.fromTo(rows[j], slideFrom,
+            { x: 0, y: 0, opacity: (here < 0 || j === here) ? 1 : 0.55,
+              duration: 0.5, ease: "power3.out" },
+            at + 0.06);
+        }
+
+        if (here >= 0) {
+          var land = lastLabel + 0.68;
+          if (fill) {
+            tl.from(fill, Object.assign({ duration: 0.55, ease: "power2.out" }, grow), land - 0.42);
+          }
+          tl.from(nodes[here], { scale: 0, opacity: 0, duration: 0.5, ease: "back.out(2.6)" }, land);
+          tl.fromTo(ring,
+            { scale: 0.28, opacity: 0 },
+            { scale: 1, opacity: 1, duration: 1.2, ease: "power2.out" },
+            land + 0.12);
+        }
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

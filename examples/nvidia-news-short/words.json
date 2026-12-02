@@ -1,0 +1,825 @@
+{
+  "text": "NVIDIA's CEO was gone and back in 11 days. Jensen Huang ran that company for 33 years, and it makes the chips behind pretty much all of the AI you utilize every day. On November 12th, NVIDIA said he resigned. CNBC reported the board had decided to oust him. He said himself that he'd made serious mistakes in his personal life. The stock dropped over 4% that day. Then, 11 days later, the board voted to bring him back. It was unanimous, and the stock jumped more than 30% in one day. That's one of the biggest companies on Earth, and it swings on one guy. I think a whole bunch of you run your business the same way, right? So, I build agents to run the stuff I used to do by hand. Over 350 people get reminders from me every week, and I don't touch it. So, if you disappeared for 11 days, what breaks first? Comment below and follow for more.",
+  "words": [
+    {
+      "text": "NVIDIA's",
+      "start": 0.06,
+      "end": 0.52
+    },
+    {
+      "text": "CEO",
+      "start": 0.6,
+      "end": 1.04
+    },
+    {
+      "text": "was",
+      "start": 1.12,
+      "end": 1.34
+    },
+    {
+      "text": "gone",
+      "start": 1.4,
+      "end": 1.72
+    },
+    {
+      "text": "and",
+      "start": 1.8,
+      "end": 1.92
+    },
+    {
+      "text": "back",
+      "start": 2.08,
+      "end": 2.34
+    },
+    {
+      "text": "in",
+      "start": 2.38,
+      "end": 2.44
+    },
+    {
+      "text": "11",
+      "start": 2.48,
+      "end": 2.96
+    },
+    {
+      "text": "days.",
+      "start": 3.06,
+      "end": 3.42
+    },
+    {
+      "text": "Jensen",
+      "start": 3.88,
+      "end": 4.16
+    },
+    {
+      "text": "Huang",
+      "start": 4.22,
+      "end": 4.48
+    },
+    {
+      "text": "ran",
+      "start": 4.54,
+      "end": 4.7
+    },
+    {
+      "text": "that",
+      "start": 4.74,
+      "end": 4.86
+    },
+    {
+      "text": "company",
+      "start": 4.9,
+      "end": 5.22
+    },
+    {
+      "text": "for",
+      "start": 5.28,
+      "end": 5.46
+    },
+    {
+      "text": "33",
+      "start": 5.52,
+      "end": 6.14
+    },
+    {
+      "text": "years,",
+      "start": 6.3,
+      "end": 6.68
+    },
+    {
+      "text": "and",
+      "start": 7.1,
+      "end": 7.16
+    },
+    {
+      "text": "it",
+      "start": 7.18,
+      "end": 7.24
+    },
+    {
+      "text": "makes",
+      "start": 7.28,
+      "end": 7.42
+    },
+    {
+      "text": "the",
+      "start": 7.46,
+      "end": 7.54
+    },
+    {
+      "text": "chips",
+      "start": 7.6,
+      "end": 7.8
+    },
+    {
+      "text": "behind",
+      "start": 7.84,
+      "end": 8.119
+    },
+    {
+      "text": "pretty",
+      "start": 8.16,
+      "end": 8.32
+    },
+    {
+      "text": "much",
+      "start": 8.36,
+      "end": 8.64
+    },
+    {
+      "text": "all",
+      "start": 8.72,
+      "end": 8.82
+    },
+    {
+      "text": "of",
+      "start": 8.86,
+      "end": 8.92
+    },
+    {
+      "text": "the",
+      "start": 8.96,
+      "end": 9.06
+    },
+    {
+      "text": "AI",
+      "start": 9.14,
+      "end": 9.42
+    },
+    {
+      "text": "you",
+      "start": 9.48,
+      "end": 9.58
+    },
+    {
+      "text": "utilize",
+      "start": 9.64,
+      "end": 10.1
+    },
+    {
+      "text": "every",
+      "start": 10.18,
+      "end": 10.38
+    },
+    {
+      "text": "day.",
+      "start": 10.44,
+      "end": 10.66
+    },
+    {
+      "text": "On",
+      "start": 11.2,
+      "end": 11.26
+    },
+    {
+      "text": "November",
+      "start": 11.3,
+      "end": 11.58
+    },
+    {
+      "text": "12th,",
+      "start": 11.66,
+      "end": 11.94
+    },
+    {
+      "text": "NVIDIA",
+      "start": 12.22,
+      "end": 12.6
+    },
+    {
+      "text": "said",
+      "start": 12.66,
+      "end": 12.84
+    },
+    {
+      "text": "he",
+      "start": 12.88,
+      "end": 12.96
+    },
+    {
+      "text": "resigned.",
+      "start": 13.0,
+      "end": 13.46
+    },
+    {
+      "text": "CNBC",
+      "start": 13.9,
+      "end": 14.36
+    },
+    {
+      "text": "reported",
+      "start": 14.4,
+      "end": 14.8
+    },
+    {
+      "text": "the",
+      "start": 14.84,
+      "end": 14.92
+    },
+    {
+      "text": "board",
+      "start": 15.0,
+      "end": 15.24
+    },
+    {
+      "text": "had",
+      "start": 15.28,
+      "end": 15.36
+    },
+    {
+      "text": "decided",
+      "start": 15.4,
+      "end": 15.78
+    },
+    {
+      "text": "to",
+      "start": 15.82,
+      "end": 15.92
+    },
+    {
+      "text": "oust",
+      "start": 16.0,
+      "end": 16.219
+    },
+    {
+      "text": "him.",
+      "start": 16.239,
+      "end": 16.4
+    },
+    {
+      "text": "He",
+      "start": 16.84,
+      "end": 16.92
+    },
+    {
+      "text": "said",
+      "start": 16.96,
+      "end": 17.08
+    },
+    {
+      "text": "himself",
+      "start": 17.1,
+      "end": 17.54
+    },
+    {
+      "text": "that",
+      "start": 17.58,
+      "end": 17.66
+    },
+    {
+      "text": "he'd",
+      "start": 17.7,
+      "end": 17.84
+    },
+    {
+      "text": "made",
+      "start": 17.88,
+      "end": 18.1
+    },
+    {
+      "text": "serious",
+      "start": 18.18,
+      "end": 18.5
+    },
+    {
+      "text": "mistakes",
+      "start": 18.56,
+      "end": 18.94
+    },
+    {
+      "text": "in",
+      "start": 18.98,
+      "end": 19.02
+    },
+    {
+      "text": "his",
+      "start": 19.04,
+      "end": 19.16
+    },
+    {
+      "text": "personal",
+      "start": 19.2,
+      "end": 19.52
+    },
+    {
+      "text": "life.",
+      "start": 19.56,
+      "end": 19.8
+    },
+    {
+      "text": "The",
+      "start": 20.26,
+      "end": 20.34
+    },
+    {
+      "text": "stock",
+      "start": 20.42,
+      "end": 20.64
+    },
+    {
+      "text": "dropped",
+      "start": 20.7,
+      "end": 20.96
+    },
+    {
+      "text": "over",
+      "start": 21.02,
+      "end": 21.3
+    },
+    {
+      "text": "4%",
+      "start": 21.34,
+      "end": 21.88
+    },
+    {
+      "text": "that",
+      "start": 21.94,
+      "end": 22.08
+    },
+    {
+      "text": "day.",
+      "start": 22.12,
+      "end": 22.32
+    },
+    {
+      "text": "Then,",
+      "start": 22.88,
+      "end": 23.06
+    },
+    {
+      "text": "11",
+      "start": 23.26,
+      "end": 23.54
+    },
+    {
+      "text": "days",
+      "start": 23.58,
+      "end": 23.74
+    },
+    {
+      "text": "later,",
+      "start": 23.8,
+      "end": 24.04
+    },
+    {
+      "text": "the",
+      "start": 24.38,
+      "end": 24.48
+    },
+    {
+      "text": "board",
+      "start": 24.52,
+      "end": 24.72
+    },
+    {
+      "text": "voted",
+      "start": 24.8,
+      "end": 25.02
+    },
+    {
+      "text": "to",
+      "start": 25.06,
+      "end": 25.14
+    },
+    {
+      "text": "bring",
+      "start": 25.18,
+      "end": 25.3
+    },
+    {
+      "text": "him",
+      "start": 25.32,
+      "end": 25.42
+    },
+    {
+      "text": "back.",
+      "start": 25.46,
+      "end": 25.72
+    },
+    {
+      "text": "It",
+      "start": 26.04,
+      "end": 26.1
+    },
+    {
+      "text": "was",
+      "start": 26.12,
+      "end": 26.24
+    },
+    {
+      "text": "unanimous,",
+      "start": 26.28,
+      "end": 26.8
+    },
+    {
+      "text": "and",
+      "start": 27.16,
+      "end": 27.24
+    },
+    {
+      "text": "the",
+      "start": 27.26,
+      "end": 27.36
+    },
+    {
+      "text": "stock",
+      "start": 27.42,
+      "end": 27.68
+    },
+    {
+      "text": "jumped",
+      "start": 27.72,
+      "end": 27.94
+    },
+    {
+      "text": "more",
+      "start": 27.98,
+      "end": 28.1
+    },
+    {
+      "text": "than",
+      "start": 28.12,
+      "end": 28.34
+    },
+    {
+      "text": "30%",
+      "start": 28.4,
+      "end": 29.12
+    },
+    {
+      "text": "in",
+      "start": 29.18,
+      "end": 29.34
+    },
+    {
+      "text": "one",
+      "start": 29.42,
+      "end": 29.58
+    },
+    {
+      "text": "day.",
+      "start": 29.66,
+      "end": 29.9
+    },
+    {
+      "text": "That's",
+      "start": 30.42,
+      "end": 30.56
+    },
+    {
+      "text": "one",
+      "start": 30.6,
+      "end": 30.66
+    },
+    {
+      "text": "of",
+      "start": 30.68,
+      "end": 30.72
+    },
+    {
+      "text": "the",
+      "start": 30.76,
+      "end": 30.82
+    },
+    {
+      "text": "biggest",
+      "start": 30.94,
+      "end": 31.22
+    },
+    {
+      "text": "companies",
+      "start": 31.28,
+      "end": 31.68
+    },
+    {
+      "text": "on",
+      "start": 31.74,
+      "end": 31.92
+    },
+    {
+      "text": "Earth,",
+      "start": 31.98,
+      "end": 32.22
+    },
+    {
+      "text": "and",
+      "start": 32.46,
+      "end": 32.52
+    },
+    {
+      "text": "it",
+      "start": 32.56,
+      "end": 32.659
+    },
+    {
+      "text": "swings",
+      "start": 32.74,
+      "end": 33.14
+    },
+    {
+      "text": "on",
+      "start": 33.2,
+      "end": 33.4
+    },
+    {
+      "text": "one",
+      "start": 33.5,
+      "end": 33.64
+    },
+    {
+      "text": "guy.",
+      "start": 33.74,
+      "end": 34.02
+    },
+    {
+      "text": "I",
+      "start": 34.52,
+      "end": 34.54
+    },
+    {
+      "text": "think",
+      "start": 34.58,
+      "end": 34.7
+    },
+    {
+      "text": "a",
+      "start": 34.76,
+      "end": 34.78
+    },
+    {
+      "text": "whole",
+      "start": 34.82,
+      "end": 34.96
+    },
+    {
+      "text": "bunch",
+      "start": 35.02,
+      "end": 35.2
+    },
+    {
+      "text": "of",
+      "start": 35.24,
+      "end": 35.32
+    },
+    {
+      "text": "you",
+      "start": 35.36,
+      "end": 35.42
+    },
+    {
+      "text": "run",
+      "start": 35.46,
+      "end": 35.58
+    },
+    {
+      "text": "your",
+      "start": 35.6,
+      "end": 35.7
+    },
+    {
+      "text": "business",
+      "start": 35.74,
+      "end": 36.02
+    },
+    {
+      "text": "the",
+      "start": 36.06,
+      "end": 36.14
+    },
+    {
+      "text": "same",
+      "start": 36.2,
+      "end": 36.36
+    },
+    {
+      "text": "way,",
+      "start": 36.4,
+      "end": 36.6
+    },
+    {
+      "text": "right?",
+      "start": 36.82,
+      "end": 36.98
+    },
+    {
+      "text": "So,",
+      "start": 37.54,
+      "end": 37.66
+    },
+    {
+      "text": "I",
+      "start": 38.0,
+      "end": 38.04
+    },
+    {
+      "text": "build",
+      "start": 38.08,
+      "end": 38.26
+    },
+    {
+      "text": "agents",
+      "start": 38.34,
+      "end": 38.64
+    },
+    {
+      "text": "to",
+      "start": 38.7,
+      "end": 38.78
+    },
+    {
+      "text": "run",
+      "start": 38.82,
+      "end": 38.94
+    },
+    {
+      "text": "the",
+      "start": 38.98,
+      "end": 39.06
+    },
+    {
+      "text": "stuff",
+      "start": 39.12,
+      "end": 39.32
+    },
+    {
+      "text": "I",
+      "start": 39.44,
+      "end": 39.5
+    },
+    {
+      "text": "used",
+      "start": 39.54,
+      "end": 39.66
+    },
+    {
+      "text": "to",
+      "start": 39.7,
+      "end": 39.78
+    },
+    {
+      "text": "do",
+      "start": 39.8,
+      "end": 39.9
+    },
+    {
+      "text": "by",
+      "start": 39.96,
+      "end": 40.08
+    },
+    {
+      "text": "hand.",
+      "start": 40.14,
+      "end": 40.42
+    },
+    {
+      "text": "Over",
+      "start": 40.84,
+      "end": 41.06
+    },
+    {
+      "text": "350",
+      "start": 41.14,
+      "end": 41.9
+    },
+    {
+      "text": "people",
+      "start": 41.98,
+      "end": 42.22
+    },
+    {
+      "text": "get",
+      "start": 42.28,
+      "end": 42.4
+    },
+    {
+      "text": "reminders",
+      "start": 42.44,
+      "end": 42.86
+    },
+    {
+      "text": "from",
+      "start": 42.9,
+      "end": 43.02
+    },
+    {
+      "text": "me",
+      "start": 43.06,
+      "end": 43.26
+    },
+    {
+      "text": "every",
+      "start": 43.34,
+      "end": 43.56
+    },
+    {
+      "text": "week,",
+      "start": 43.66,
+      "end": 43.86
+    },
+    {
+      "text": "and",
+      "start": 44.1,
+      "end": 44.16
+    },
+    {
+      "text": "I",
+      "start": 44.22,
+      "end": 44.26
+    },
+    {
+      "text": "don't",
+      "start": 44.28,
+      "end": 44.38
+    },
+    {
+      "text": "touch",
+      "start": 44.44,
+      "end": 44.6
+    },
+    {
+      "text": "it.",
+      "start": 44.66,
+      "end": 44.76
+    },
+    {
+      "text": "So,",
+      "start": 45.26,
+      "end": 45.38
+    },
+    {
+      "text": "if",
+      "start": 45.58,
+      "end": 45.7
+    },
+    {
+      "text": "you",
+      "start": 45.78,
+      "end": 45.88
+    },
+    {
+      "text": "disappeared",
+      "start": 45.92,
+      "end": 46.34
+    },
+    {
+      "text": "for",
+      "start": 46.38,
+      "end": 46.46
+    },
+    {
+      "text": "11",
+      "start": 46.52,
+      "end": 46.74
+    },
+    {
+      "text": "days,",
+      "start": 46.8,
+      "end": 47.06
+    },
+    {
+      "text": "what",
+      "start": 47.38,
+      "end": 47.48
+    },
+    {
+      "text": "breaks",
+      "start": 47.52,
+      "end": 47.74
+    },
+    {
+      "text": "first?",
+      "start": 47.8,
+      "end": 48.1
+    },
+    {
+      "text": "Comment",
+      "start": 48.56,
+      "end": 48.78
+    },
+    {
+      "text": "below",
+      "start": 48.84,
+      "end": 49.12
+    },
+    {
+      "text": "and",
+      "start": 49.3,
+      "end": 49.4
+    },
+    {
+      "text": "follow",
+      "start": 49.46,
+      "end": 49.66
+    },
+    {
+      "text": "for",
+      "start": 49.7,
+      "end": 49.78
+    },
+    {
+      "text": "more.",
+      "start": 49.84,
+      "end": 50.02
+    }
+  ]
+}

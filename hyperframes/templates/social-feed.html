@@ -1,0 +1,273 @@
+<!doctype html>
+<!-- social-feed — "Out of sight, out of business": a phone showing a business feed that
+     has gone quiet. Posts dim under a dormant wash, the latest gets a "6 WEEKS AGO"
+     stamp, and a red alert slams in (key beat = alertAt, default 2.95s).
+     content: { headline:[l1,l2], business:{name,handle,posts,followers,following},
+                stamp, alertTitle, alertSub, alertAt? }
+     One card, two anchor sets. A phone mock is inherently tall, so vertical stacks
+     headline / phone / alert down the frame, while landscape stands the phone on the
+     right at exactly the same 600x888 size and puts the headline and the alert beside
+     it on the left, the alert indented clear of the bottom-left PiP. Everything inside
+     the phone screen is unbranched, because the phone itself never changes size. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      #root { position: relative; overflow: hidden; }
+      #root * { box-sizing: border-box; }
+
+      /* #head, #phone and #alert are placed in JS: their anchors are the only three
+         boxes whose position genuinely differs between the two ratios. */
+      #head { position: absolute; }
+      .hl { font-weight: 800; letter-spacing: 2px; line-height: 1.08; }
+      #rule { width: 120px; height: 6px; border-radius: 3px; }
+
+      /* 600x888 in BOTH ratios on purpose: the phone keeps its size, so every rule
+         below this one (status bar, profile, grid, wash, stamp) needs no branch. */
+      #phone {
+        position: absolute; width: 600px; height: 888px;
+        border-radius: 58px; padding: 16px; transform-origin: 50% 30%;
+      }
+      #screen {
+        position: relative; width: 100%; height: 100%;
+        border-radius: 44px; overflow: hidden;
+      }
+      #status {
+        position: absolute; top: 0; left: 0; width: 100%; height: 56px;
+        display: flex; align-items: flex-end; justify-content: space-between;
+        padding: 0 30px 8px; font-size: 22px; font-weight: 700;
+      }
+      #dots { display: flex; gap: 6px; }
+      #dots span { width: 9px; height: 9px; border-radius: 50%; background: #5A6678; }
+
+      #prof { position: absolute; top: 56px; left: 0; width: 100%; padding: 20px 30px 14px; }
+      #profrow { display: flex; align-items: center; gap: 22px; }
+      #avatar {
+        width: 110px; height: 110px; border-radius: 50%; flex: 0 0 auto;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 48px; font-weight: 800; box-shadow: 0 0 0 4px #1A2230;  /* color from C.text in JS */
+      }
+      #stats { flex: 1; display: flex; justify-content: space-around; text-align: center; }
+      .stat-n { font-size: 32px; font-weight: 800; }
+      .stat-l { font-size: 21px; font-weight: 600; color: #64748B; }
+      #bizname { font-size: 36px; font-weight: 800; margin-top: 18px; }
+      #handle { font-size: 25px; font-weight: 700; margin-top: 2px; }
+      #tabline { height: 4px; border-radius: 2px; margin: 20px 50px 0; }
+
+      #grid {
+        position: absolute; top: 330px; left: 8px; right: 8px;
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      }
+      .tile { position: relative; padding-top: 100%; border-radius: 8px; overflow: hidden; }
+      #stamp {
+        position: absolute; right: 8px; top: 8px; padding: 5px 9px; border-radius: 7px;
+        font-size: 17px; font-weight: 700; color: #C6D2E2; white-space: nowrap; opacity: 0;
+      }
+      #wash {
+        position: absolute; left: 0; right: 0; top: 330px; height: 520px; opacity: 0;
+        background: linear-gradient(180deg, rgba(11,15,23,0) 0%, rgba(11,15,23,0.35) 45%,
+                                            rgba(11,15,23,0.66) 100%);
+      }
+
+      #alert {
+        position: absolute; border-radius: 20px; padding: 26px 28px; opacity: 0;
+        display: flex; align-items: center; gap: 22px; transform-origin: 50% 100%;
+      }
+      #bell {
+        flex: 0 0 auto; width: 60px; height: 60px; border-radius: 50%;
+        background: rgba(255,255,255,0.18);
+        display: flex; align-items: center; justify-content: center;
+      }
+      /* the bang glyph + alert copy are white-on-red; the color comes from C.text in JS */
+      #bang { position: relative; width: 8px; height: 30px; border-radius: 4px; background: currentColor; }
+      #bang span {
+        position: absolute; left: 0; bottom: -13px;
+        width: 8px; height: 8px; border-radius: 50%; background: currentColor;
+      }
+      #alert-title { font-weight: 800; line-height: 1.1; }
+      #alert-sub { font-weight: 600; margin-top: 4px; }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="head">
+        <div class="hl" id="hl1"></div>
+        <div class="hl" id="hl2"><span id="hl2a"></span> <span id="hl2b"></span></div>
+        <div id="rule"></div>
+      </div>
+
+      <div id="phone">
+        <div id="screen">
+          <div id="status"><div id="clock">9:41</div><div id="dots"><span></span><span></span><span></span></div></div>
+          <div id="prof">
+            <div id="profrow">
+              <div id="avatar"></div>
+              <div id="stats"></div>
+            </div>
+            <div id="bizname"></div>
+            <div id="handle"></div>
+            <div id="tabline"></div>
+          </div>
+          <div id="grid"></div>
+          <div id="wash"></div>
+        </div>
+      </div>
+
+      <div id="alert">
+        <div id="bell"><div id="bang"><span></span></div></div>
+        <div>
+          <div id="alert-title"></div>
+          <div id="alert-sub"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C, F = HF.font, RED = HF.SEMANTIC.red;
+        var c = Object.assign({
+          headline: ["OUT OF SIGHT,", "OUT OF BUSINESS"],
+          business: { name: "Your Business", handle: "@yourbusiness",
+                      posts: "248", followers: "3.1k", following: "412" },
+          stamp: "6 WEEKS AGO",
+          alertTitle: "LAST POSTED 6 WEEKS AGO",
+          alertSub: "This account has gone quiet",
+          alertAt: 2.95
+        }, HF.content);
+        var biz = Object.assign({ name: "Your Business", handle: "@yourbusiness",
+                                  posts: "248", followers: "3.1k", following: "412" },
+                                c.business || {});
+        var $ = function (id) { return document.getElementById(id); };
+
+        $("root").style.background = "radial-gradient(120% 90% at 50% 16%, #131A26 0%, " +
+          C.dark_bg + " 62%, #070A11 100%)";
+        $("root").style.fontFamily = F;
+        $("root").style.color = C.text;
+
+        /* ---- the ratio branch, all of it ---------------------------------
+           Vertical: headline centred at the top, phone under it, alert slamming
+           across the phone's lower edge.
+           Landscape: the phone stands on the right at the SAME 600x888, and the
+           copy runs down the left beside it, left-aligned. The alert indents to
+           x=440 so it clears the bottom-left PiP (x<410 & y>610) while still
+           sitting low enough to fill the left half. */
+        Object.assign($("head").style, {
+          top: HF.px(168, 300),
+          left: HF.px(0, 96),
+          width: HF.px(1080, 1064),
+          textAlign: HF.pick("center", "left")
+        });
+        [].forEach.call(document.getElementsByClassName("hl"), function (n) {
+          n.style.fontSize = HF.px(74, 62);     // >= HF.MINFONT.headline_min in both
+        });
+        $("rule").style.margin = HF.pick("26px auto 0", "26px 0 0");
+
+        Object.assign($("phone").style, { left: HF.px(240, 1224), top: HF.px(392, 96) });
+
+        Object.assign($("alert").style, {
+          left: HF.px(80, 440), right: HF.px(80, 760), top: HF.px(1086, 546)
+        });
+        $("alert-title").style.fontSize = HF.px(38, 33);
+        $("alert-sub").style.fontSize = HF.px(28, 26);
+
+        // headline — last word of line 2 is accented
+        var l2 = String((c.headline || [])[1] || "").split(" ");
+        $("hl1").textContent = (c.headline || [])[0] || "";
+        $("hl2a").textContent = l2.slice(0, -1).join(" ");
+        $("hl2b").textContent = l2.slice(-1)[0] || "";
+        $("hl2b").style.color = C.accent2;
+        $("rule").style.background = "linear-gradient(90deg, " + C.accent + ", " + C.accent2 + ")";
+
+        // phone chassis
+        Object.assign($("phone").style, {
+          background: "#1B1E25", border: "3px solid #2C313B",
+          boxShadow: "0 50px 120px rgba(0,0,0,0.6), 0 0 0 10px #0F1218"
+        });
+        $("screen").style.background = "#101319";
+        $("status").style.color = "#9AA6B6";
+
+        // profile header
+        var av = $("avatar");
+        av.style.color = C.text;
+        av.style.background = "linear-gradient(135deg, " + C.accent + ", " + C.accent2 + ")";
+        av.textContent = String(biz.name || "B").charAt(0) || "B";
+
+        var stats = $("stats");
+        [[biz.posts, "posts"], [biz.followers, "followers"], [biz.following, "following"]]
+          .forEach(function (p) {
+            var col = HF.el("div");
+            col.appendChild(HF.el("div", "stat-n", { color: C.mist }, p[0]));
+            col.appendChild(HF.el("div", "stat-l", null, p[1]));
+            stats.appendChild(col);
+          });
+
+        $("bizname").textContent = biz.name || "";
+        $("handle").textContent = biz.handle || "";
+        $("handle").style.color = C.accent2;
+        $("tabline").style.background = C.accent2;
+
+        // post grid — the two brand tiles anchor the palette, the rest are the
+        // approved neutral photo stand-ins from the source design.
+        var tiles = [
+          [C.accent, "#243A5E"], ["#2C5A8C", "#1C2C42"], ["#4A5568", "#2A2F3A"],
+          [C.accent2, "#274B73"], ["#5B6B82", "#333A47"], ["#2A4A70", "#16243A"],
+          ["#46566E", "#272D38"], ["#34618F", "#1E3450"], ["#3A4454", "#22262F"]
+        ];
+        var grid = $("grid");
+        tiles.forEach(function (t, i) {
+          var tile = HF.el("div", "tile", {
+            background: "linear-gradient(135deg, " + t[0] + ", " + t[1] + ")"
+          });
+          if (i === 0 && c.stamp) {
+            var chip = HF.el("div", null, { background: HF.rgba(C.dark_bg, 0.72) }, c.stamp);
+            chip.id = "stamp";
+            tile.appendChild(chip);
+          }
+          grid.appendChild(tile);
+        });
+
+        // red alert
+        Object.assign($("alert").style, {
+          background: RED, boxShadow: "0 24px 70px " + HF.rgba(RED, 0.5), color: C.text
+        });
+        $("alert-title").textContent = c.alertTitle || "";
+        $("alert-sub").style.color = HF.rgba(C.text, 0.88);
+        $("alert-sub").textContent = c.alertSub || "";
+
+        var ALERT_AT = typeof c.alertAt === "number" ? c.alertAt : 2.95;
+
+        var tl = gsap.timeline({ paused: true });
+        tl.fromTo($("head"), { y: 26, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.62, ease: "power3.out" }, 0);
+        tl.fromTo($("phone"), { y: 40, scale: 0.92, opacity: 0 },
+          { y: 0, scale: 1, opacity: 1, duration: 0.8, ease: "power3.out" }, 0.15);
+        tl.fromTo($("wash"), { opacity: 0 },
+          { opacity: 1, duration: 0.7, ease: "expo.out" }, 1.3);
+        if (c.stamp) {
+          tl.fromTo($("stamp"), { opacity: 0, scale: 0.85 },
+            { opacity: 1, scale: 1, duration: 0.55, ease: "back.out(2.2)" }, 2.2);
+        }
+        tl.fromTo($("alert"), { opacity: 0, y: 70, scale: 0.92 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.62, ease: "back.out(1.7)" }, ALERT_AT);
+        // hold the settled state out to the full scene length
+        tl.set({}, {}, HF.dur);
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

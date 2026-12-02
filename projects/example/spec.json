@@ -4,9 +4,9 @@
   "cta_start": 41.6,
   "avatar_crop_x": 1166,
   "brolls": [
-    {"file": "scene1.mp4", "start": 10.0, "dur": 4.8, "engine": "remotion", "template": "big-stat"},
-    {"file": "scene2.mp4", "start": 22.4, "dur": 5.0, "engine": "remotion", "template": "kinetic-title"},
-    {"file": "scene3.mp4", "start": 30.0, "dur": 6.5, "engine": "remotion", "template": "big-stat"}
+    {"file": "scene1.mp4", "start": 10.0, "dur": 4.8, "engine": "hyperframes", "template": "big-stat"},
+    {"file": "scene2.mp4", "start": 22.4, "dur": 5.0, "engine": "hyperframes", "template": "kinetic-title"},
+    {"file": "scene3.mp4", "start": 30.0, "dur": 6.5, "engine": "hyperframes", "template": "big-stat"}
   ],
   "overlay": {
     "file": "overlay.mov",

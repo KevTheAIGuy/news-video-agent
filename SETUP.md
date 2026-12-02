@@ -1,8 +1,8 @@
 # Setup Guide — from zero to your first video
 
 This guide assumes you've **never used Claude Code or API keys before**. Take it slow;
-it's a one-time setup of about 20–30 minutes. By the end you'll be able to say *"make a
-video from this script"* and get a finished, branded vertical video.
+it's a one-time setup of about 30 minutes. By the end you'll be able to say *"make a short
+about &lt;topic&gt;"* and get a finished vertical video presented by your AI twin.
 
 If you get stuck on any step, you can literally paste the error into Claude Code and ask it
 to help — that's part of the point.
@@ -17,7 +17,7 @@ to help — that's part of the point.
 5. [Create your voice and your avatar](#5-create-your-voice-and-your-avatar)
 6. [Put your keys and IDs in place](#6-put-your-keys-and-ids-in-place)
 7. [Install dependencies](#7-install-dependencies)
-8. [Install the Claude Code skill](#8-install-the-claude-code-skill)
+8. [Install the Claude Code skills and connect HeyGen](#8-install-the-claude-code-skills-and-connect-heygen)
 9. [Make your first video](#9-make-your-first-video)
 10. [Optional: the daily AI-news agent](#10-optional-the-daily-ai-news-agent)
 11. [Troubleshooting](#11-troubleshooting)
@@ -27,13 +27,14 @@ to help — that's part of the point.
 
 ## 1. What you're building
 
-A small "studio in a folder." Claude Code reads your script, then runs a series of steps —
-voice-over (ElevenLabs), talking-head avatar (HeyGen), motion graphics (Remotion), and final
-assembly (ffmpeg) — to produce a `final.mp4`. You mostly just **talk to Claude Code in plain
-English**; it runs the tools for you.
+A small studio in a folder. Claude Code takes a topic (or your script) and runs the steps: research, script,
+voice-over (ElevenLabs), one presenter take of your AI twin (HeyGen Avatar 6), a local cutout of that take,
+word-timed scenes and captions (HyperFrames), the audio mix, checks, and the finished file. You talk to Claude Code
+in plain English; it runs the tools.
 
-You need accounts at **two paid services**: **ElevenLabs** (voice) and **HeyGen** (avatar).
-A third, **Apify**, is optional (only for a Google-reviews b-roll style).
+You need accounts at **two paid services**: **ElevenLabs** (voice) and **HeyGen** (your AI twin).
+**Apify** is optional (only for a Google-reviews scene on the classic route). The daily agent adds Airtable,
+Blotato and an Anthropic or OpenRouter key (see section 10).
 
 ---
 
@@ -52,9 +53,10 @@ Install these five things. Pick your operating system.
 - **macOS:** `brew install python` (or python.org). 
 - Verify: `python --version` (Windows) or `python3 --version` (macOS) shows 3.10 or higher.
 
-### c) Node.js 20+ (runs the Remotion motion-graphics engine)
+### c) Node.js 18+ (runs HyperFrames, the scene renderer)
 - Install the **LTS** version from **https://nodejs.org**.
-- Verify: `node --version` shows v20 or higher.
+- Verify: `node --version` shows v18 or higher. HyperFrames runs through `npx`, so there is nothing else to
+  install; the first `npx hyperframes` call downloads it and a headless browser.
 
 ### d) ffmpeg (assembles the final video)
 - **Windows:** easiest is `winget install Gyan.FFmpeg` in a terminal, or download from
@@ -76,8 +78,8 @@ Install these five things. Pick your operating system.
 Clone (or download + unzip) this repository to a folder you'll remember, e.g. your Desktop:
 
 ```bash
-git clone <your-repo-url> "ai-news-agent"
-cd "ai-news-agent"
+git clone https://github.com/KevTheAIGuy/news-video-agent.git
+cd news-video-agent
 ```
 
 Everything below is run **from inside that folder**.
@@ -111,27 +113,23 @@ collect two (or three) of them.
 
 ## 5. Create your voice and your avatar
 
-The pipeline needs **one ElevenLabs voice** and **one HeyGen avatar** that represent your
-presenter. You only do this once.
+You need **one ElevenLabs voice** and **one HeyGen avatar of you**. You only do this once.
 
 ### Your voice (ElevenLabs)
-- **Easiest:** open the **Voice Library** in ElevenLabs and pick any voice you like.
-- **Your own voice:** use **"Instant Voice Clone"** to upload a minute of clean audio (may
-  require a paid tier).
-- Open the voice and copy its **Voice ID** (a ~20-character string). You'll paste it into
-  `config/settings.json` in the next step.
+- **Your own voice:** use **Instant Voice Clone** (or Professional Voice Clone) with a few minutes of clean
+  audio. Any Voice Library voice also works.
+- Open the voice and copy its **Voice ID**. It goes into `config/settings.json` in step 6.
 
 ### Your avatar (HeyGen)
-- In HeyGen, create an **Avatar** — a **Photo Avatar** or **Instant Avatar** works. Follow
-  HeyGen's on-screen steps (upload a photo/video, let it process).
-- This agent uses HeyGen **"Avatar V"** looks (the ones that support motion). After your
-  avatar exists, you can let the agent find your looks automatically:
+- Create your **digital twin** in HeyGen (record the short training video it asks for).
+- For the short kit, pick one **look** that renders well at 9:16 with **Avatar 6**: seated, facing the camera,
+  at desk height works best, because the layouts line up on the desk edge. Copy its look ID; it goes into
+  `config/settings.json` as `short_look_id`.
+- For the classic route you can let the agent collect your looks into a rotating pool:
   ```bash
   python scripts/build_avatar_pool.py
   ```
-  (Run this **after** step 6 sets your key.) It writes your look pool into
-  `config/avatars.json`. Or, paste look IDs into that file by hand using the placeholders
-  there as a template.
+  (Run it after step 6 sets your key.) It writes `config/avatars.json`.
 
 ---
 
@@ -162,101 +160,90 @@ will never be uploaded to GitHub.)
 ### b) Your voice + avatar IDs → `config/settings.json`
 Open `config/settings.json` and replace the placeholders:
 
-```json
-{
-  "voice_id": "PASTE_YOUR_ELEVENLABS_VOICE_ID",
-  "voice_name": "My Voice",
-  "fallback_look_id": "PASTE_A_HEYGEN_LOOK_ID"
-}
-```
-
-`fallback_look_id` is the avatar look used if rotation can't pick one — use any of your
-look IDs (from `config/avatars.json` after running `build_avatar_pool.py`).
+| Key | What to put there |
+|---|---|
+| `voice_id` | your ElevenLabs voice ID |
+| `model` | `eleven_v4` (default) or another ElevenLabs model |
+| `post_atempo` | speed-up applied after generation; `1.12` gives a brisk short |
+| `voice_account` | `shared` uses `ELEVENLABS_API_KEY`; `secondary` uses `ELEVENLABS_API_KEY_2` |
+| `short_look_id` | the HeyGen look for the short kit (step 5) |
+| `short_engine` | `heygen-avatar-6` (Pro) or `heygen-avatar-6-turbo` (about half the credits) |
+| `short_motion_prompt` | how you move on camera |
+| `fallback_look_id`, `motion_prompt` | the classic route's look and motion |
 
 ---
 
 ## 7. Install dependencies
 
-Two installs: Python packages, and the Remotion (Node) packages.
-
 ```bash
-# Python libraries used by the scripts:
+# Python libraries used by the scripts (pillow, playwright, numpy, onnxruntime):
 pip install -r requirements.txt
 
-# the headless browser the graphics fallback uses:
+# the headless browser used for screenshots and the GSAP fallback:
 python -m playwright install chromium
-
-# the motion-graphics engine (run inside the remotion/ folder):
-cd remotion
-npm install
-cd ..
 ```
 
-> The `npm install` downloads a lot the first time (a few hundred MB) — that's normal.
+Then download the matte model the short kit uses to cut you out of the HeyGen take:
+`rvm_mobilenetv3_fp32.onnx` from the
+[Robust Video Matting v1.0.0 release](https://github.com/PeterL1n/RobustVideoMatting/releases/tag/v1.0.0), into
+`short-kit/models/` (or set `RVM_MODEL` in `.env` to its path). It runs on the CPU; onnxruntime has wheels for
+Windows on ARM too.
+
+HyperFrames needs no install step; `npx hyperframes` fetches it on first use. Optional: add its Claude Code skills
+with `npx skills add heygen-com/hyperframes` for scene-authoring help.
 
 ---
 
-## 8. Install the Claude Code skill
+## 8. Install the Claude Code skills and connect HeyGen
 
-The "skill" is the instruction set that tells Claude Code how to drive this engine. Copy it
-into Claude Code's skills folder:
+Copy both skills into Claude Code's skills folder:
 
 ```bash
 # macOS / Linux:
 mkdir -p ~/.claude/skills
-cp -r claude-skill/social-media-video ~/.claude/skills/
+cp -r claude-skill/shorts-video claude-skill/social-media-video ~/.claude/skills/
 
 # Windows PowerShell:
 New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
-Copy-Item -Recurse "claude-skill\social-media-video" "$HOME\.claude\skills\"
+Copy-Item -Recurse "claude-skill\shorts-video","claude-skill\social-media-video" "$HOME\.claude\skills\"
 ```
 
-Then open `~/.claude/skills/social-media-video/SKILL.md` and set the **engine path** near
-the top (where it says `<ENGINE_ROOT>`) to the full path of *this* repo folder, e.g.
-`C:\Users\you\Desktop\ai-news-agent` or `/Users/you/Desktop/ai-news-agent`.
+Both skills run every command from the repo root, so start Claude Code inside this folder.
 
-(Restart Claude Code so it picks up the new skill.)
+**Connect the HeyGen MCP server** in Claude Code (see HeyGen's MCP docs) and sign in. The paid presenter render
+goes through it so it bills your plan's subscription credits. The scripts use `HEYGEN_API_KEY` only for the free
+upload, status and download calls. If the MCP is not connected, the `shorts-video` skill stops and tells you
+instead of spending from the smaller API credit pool.
+
+Restart Claude Code so it picks up the skills.
 
 ---
 
 ## 9. Make your first video
 
-From inside the repo folder, start Claude Code:
+From inside the repo folder, start Claude Code (`claude`) and ask:
 
-```bash
-claude
-```
+> **"Make a short about &lt;a topic you know well&gt;."**
 
-Then just tell it what you want, in plain English. For example:
+The `shorts-video` skill researches it, writes `projects/<slug>/research.md` and the script, makes the voice,
+renders your presenter take (the slow part, a few minutes), cuts it out, builds the scenes, checks stills before
+rendering, renders, checks frame sheets after, and delivers `<Title> - final.mp4` to `Final Videos/`. It reports
+what it cost and does not post anything unless you asked it to.
 
-> **"Make a 9:16 vertical video from this script: &lt;paste a short 110–150 word script&gt;"**
-
-Claude Code will recognize the request, run the `social-media-video` skill, and walk through
-every step (voice → avatar → graphics → captions → audio → final). The avatar render is the
-slow part (~5 minutes). When it's done you'll have a `final.mp4` — about 45–60 seconds,
-1080×1920.
-
-Want to see the input format first? Look at **`projects/example/`** — that's a complete
-worked example (script + brand + b-roll content).
-
-To change the look, edit a `brand.json` (colors, optional logo, CTA text). See
-`brand/README.md` and `config/brand_default.json`.
+Already have a script? *"Make a short from this script: ..."* uses the same kit. For the classic look with a CTA
+card, ask for the `social-media-video` skill. `projects/example/` is a classic-route sample, and
+`examples/nvidia-news-short/` is a full short-kit example.
 
 ---
 
 ## 10. Optional: the daily AI-news agent
 
-To make a **daily AI-news video** instead of supplying your own script, just ask:
+For a quick one-off, just ask Claude Code: *"Find the top AI news from the last 24 hours and make a short."*
 
-> **"Find the top AI news from the last 24 hours and make a news video about it."**
-
-Claude Code will research the news (web search), write a tight script in your voice, then run
-the same video pipeline. To run it **automatically every morning**, use Claude Code's
-scheduling (ask it: *"schedule this to run every day at 7:30am"*) — it can set up a recurring
-job for you.
-
-You can also wire in publishing (e.g., posting to your socials) if you connect those tools,
-but that's beyond the core video pipeline.
+For a scheduled daily run with an approval step, use `daily-agent/` (setup in
+[daily-agent/README.md](daily-agent/README.md)). Each morning it picks the story and writes the script; Claude
+Code makes the short with the `shorts-video` skill; the file goes to an Airtable row; and it posts through
+Blotato only after you tick **Approve** on that row.
 
 ---
 
@@ -264,12 +251,15 @@ but that's beyond the core video pipeline.
 
 | Problem | Fix |
 |--------|-----|
-| `KeyError: 'ELEVENLABS_API_KEY'` | Your `.env` is missing or the key line is blank. Check step 6a. |
-| `ffmpeg: command not found` | ffmpeg isn't on your PATH. Re-do step 2d, reopen the terminal. |
-| Remotion render fails / `npx remotion` errors | Run `npm install` inside `remotion/` (step 7). |
-| HeyGen avatar render rejected | The look isn't "Avatar V"–eligible. Run `build_avatar_pool.py` to list motion-enabled looks, or pick a different look. |
-| Voice sounds wrong / wrong voice | Double-check `voice_id` in `config/settings.json`. |
-| Windows-on-ARM Remotion error about x64 Node | Install a portable x64 Node and set `REMOTION_NODE_X64` in `.env` to its `node.exe` path. Most users can ignore this. |
+| `ELEVENLABS_API_KEY is not set` / `HEYGEN_API_KEY is not set` | Your `.env` is missing or the line is blank. Check step 6a. |
+| `ffmpeg: command not found` | ffmpeg isn't on your PATH. Re-do step 2d and reopen the terminal. |
+| `matte.py` says the model is missing | Download `rvm_mobilenetv3_fp32.onnx` into `short-kit/models/` (step 7) or set `RVM_MODEL`. |
+| `presenter.py --plan` refuses | `jobs.json` already holds a HeyGen job for this project. Use `--fetch <video_id>`; a second create is a second charge. |
+| `build.py` stops on an anchor | The phrase is missing from, or appears twice in, `words.json`. Pick a phrase that occurs once, or use `[phrase, k]`. |
+| `build.py` stops on a motion gap | Add a reveal in the stretch it names, or raise `max_motion_gap` on purpose. |
+| `npx hyperframes` fails on Windows on ARM with an esbuild platform error | Delete `node_modules` in that folder and run it again so it fetches the arm64 binary. |
+| HeyGen render looks letterboxed | The look is not 9:16-friendly. Pick another look or check `aspectRatio` and `fit` in the printed create args. |
+| Wrong voice | Check `voice_id` and `voice_account` in `config/settings.json`. |
 | Anything else | Paste the full error into Claude Code and ask it to diagnose. |
 
 ---
@@ -277,15 +267,14 @@ but that's beyond the core video pipeline.
 ## 12. What this costs
 
 This uses **paid third-party services** that bill you directly:
-- **ElevenLabs** — per character of voice-over (cheap per video).
-- **HeyGen** — avatar video minutes (the biggest cost; check your plan).
-- **Apify** — only if you use the reviews feature.
-- **Claude Code** — your Claude plan or API usage.
+- **HeyGen**: one presenter render per short (the biggest cost). Avatar 6 Turbo uses about half the credits of Pro.
+- **ElevenLabs**: voice, transcription, music and SFX (small per short).
+- **Apify**: only for the reviews scene on the classic route.
+- **Claude Code**: your Claude plan or API usage.
 
-A single ~50-second video is typically a small amount, but **check each service's current
-pricing** before running many videos. Nothing here spends money on its own — it only runs
-when you ask Claude Code to make a video.
+Nothing here spends money on its own: it runs when you ask Claude Code for a video, or when you schedule the
+daily agent. Check each service's current pricing before running many videos.
 
 ---
 
-Happy creating. Once setup is done, making a video is as easy as one sentence to Claude Code.
+Once setup is done, a short is one sentence to Claude Code.

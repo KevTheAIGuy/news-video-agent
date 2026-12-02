@@ -1,0 +1,316 @@
+<!doctype html>
+<!-- content-calendar — "I post for you. Every week." A calendar panel auto-fills with
+     scheduled post tiles (each flips to a green SCHEDULED check), then a summary pill
+     snaps up over it. Key beat = summaryAt (default 3.94s).
+     content: { headlineTop, headlineEnd, calTitle, calSub, postCount, summary,
+                summarySub, summaryAt? }
+     1:1 port of remotion/src/templates/ContentCalendar.tsx.
+     springIn(damping 200) is overdamped -> power3.out 0.8s.
+     springPop(damping 15, stiffness 120, mass 0.8) settles in ~0.43s with ~2% overshoot
+     -> back.out(1.1) 0.45s. Entrances only; the scene ends on its settled state.
+     One card, two anchor sets. A 7-column calendar is naturally wide, so the panel keeps
+     its exact 940px width in BOTH ratios and every cell, tile, badge and header inside it
+     is unbranched. Vertical stacks headline / calendar / pill down the frame; landscape
+     stands the calendar on the right and runs the headline and the summary pill down a
+     left column, both clearing the bottom-left PiP. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      * { box-sizing: border-box; }
+      #root { position: relative; overflow: hidden; }
+      #bg { position: absolute; inset: 0; }
+
+      /* #head, #panelWrap and #pill are placed in JS: their anchors are the only three
+         boxes whose position genuinely differs between the two ratios. */
+      #head { position: absolute; }
+      #h1, #h2 { font-weight: 800; letter-spacing: 2px; line-height: 1.08; }
+      #rule { width: 120px; height: 6px; border-radius: 3px; }
+
+      /* 940px wide in BOTH ratios on purpose, so nothing inside the panel needs a branch. */
+      #panelWrap { position: absolute; width: 940px; }
+      #panelGlow { position: absolute; inset: 0; border-radius: 36px; opacity: 0; }
+      #panel { position: absolute; inset: 0; border-radius: 36px; overflow: hidden; }
+
+      #calhead {
+        position: absolute; top: 0; left: 0; width: 100%; height: 110px;
+        display: flex; align-items: center; justify-content: space-between; padding: 0 40px;
+      }
+      #calTitle { font-size: 42px; font-weight: 800; }
+      #calSub { font-size: 28px; font-weight: 700; }
+      #dots { display: flex; gap: 14px; }
+      #dots > div { width: 50px; height: 50px; border-radius: 14px; }
+
+      #dow {
+        position: absolute; top: 110px; left: 0; width: 100%; height: 54px;
+        display: grid; grid-template-columns: repeat(7, 1fr); align-items: center; padding: 0 30px;
+      }
+      #dow > div { text-align: center; font-size: 28px; font-weight: 800; letter-spacing: 1px; }
+
+      #grid {
+        position: absolute; top: 178px; left: 0; width: 100%;
+        display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(4, 1fr);
+        gap: 12px; padding: 20px 30px 28px;
+      }
+      .cell { position: relative; border-radius: 16px; overflow: hidden; }
+      .daynum { position: absolute; top: 7px; left: 10px; font-size: 28px; font-weight: 800; line-height: 1; z-index: 2; }
+      .tile { position: absolute; left: 6px; right: 6px; top: 42px; bottom: 6px; border-radius: 10px; overflow: hidden; }
+      .tilebar { height: 18px; }
+      .badge {
+        position: absolute; right: 6px; bottom: 6px; z-index: 5; line-height: 0;
+        display: flex; align-items: center; gap: 4px; border-radius: 9px; padding: 3px 7px 3px 5px;
+      }
+
+      #pill {
+        position: absolute; display: flex; align-items: center;
+        border-radius: 26px; white-space: nowrap;
+      }
+      #pillIcon { line-height: 0; display: flex; align-items: center; justify-content: center; }
+      #pillTitle { font-weight: 800; letter-spacing: 1px; line-height: 1; }
+      #pillSub { font-weight: 700; margin-top: 8px; }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="bg"></div>
+      <div id="head">
+        <div id="h1"></div>
+        <div id="h2"></div>
+        <div id="rule"></div>
+      </div>
+      <div id="panelWrap">
+        <div id="panelGlow"></div>
+        <div id="panel">
+          <div id="calhead">
+            <div>
+              <div id="calTitle"></div>
+              <div id="calSub"></div>
+            </div>
+            <div id="dots"><div></div><div></div></div>
+          </div>
+          <div id="dow"></div>
+          <div id="grid"></div>
+        </div>
+      </div>
+      <div id="pill">
+        <div id="pillIcon"></div>
+        <div>
+          <div id="pillTitle"></div>
+          <div id="pillSub"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C, F = HF.font, GREEN = HF.SEMANTIC.green;
+        var c = Object.assign({
+          headlineTop: "I POST FOR YOU.",
+          headlineEnd: "EVERY WEEK.",
+          calTitle: "Content Calendar",
+          calSub: "This month",
+          postCount: 12,
+          summary: "12 POSTS SCHEDULED",
+          summarySub: "Your week, handled.",
+          summaryAt: 3.94
+        }, HF.content);
+
+        var POST_CELLS = [1, 3, 5, 8, 10, 12, 15, 17, 19, 22, 24, 26];
+        var DOW = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+        var $ = function (id) { return document.getElementById(id); };
+
+        // ponytail: local copy of lib/icons.tsx <Check> — static path, no user data
+        function checkSvg(size, color) {
+          return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none">' +
+            '<path d="M20 6L9 17l-5-5" stroke="' + color + '" stroke-width="2" ' +
+            'stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        }
+        // The TSX hardcodes neutral chrome hexes; here they are derived as text/mist/black
+        // alpha over the brand dark bg so any brand.json drives the whole panel.
+        var W = function (a) { return HF.rgba(C.text, a); };
+        var M = function (a) { return HF.rgba(C.mist, a); };
+        // TSX bar: accent2 0% -> accent 55% -> #4A86CE 100%. Rebuilt as an OPAQUE accent
+        // base with a white sheen so it derives from the brand and never lets the panel
+        // behind it show through (an alpha stop here makes the summary pill see-through).
+        function brandBar(node) {
+          Object.assign(node.style, {
+            backgroundColor: C.accent,
+            backgroundImage: "linear-gradient(90deg, " + W(0.21) + " 0%, " +
+              HF.rgba(C.text, 0) + " 55%, " + W(0.08) + " 100%)"
+          });
+        }
+
+        Object.assign($("root").style, {
+          background: C.dark_bg, width: HF.width + "px", height: HF.height + "px"
+        });
+        $("bg").style.backgroundImage =
+          "radial-gradient(120% 90% at 50% 14%, " + M(0.045) + " 0%, rgba(0,0,0,0) 60%, " +
+          "rgba(0,0,0,0.45) 100%)";
+
+        /* ---- the ratio branch, all of it ---------------------------------
+           Vertical has 1920px of height, so headline / calendar / pill stack.
+           Landscape has 840px of spare WIDTH and only 1080px of height, so the
+           calendar moves to the right at its unchanged 940px and the headline +
+           summary pill run down a 724px left column. The left column stops at
+           y=608 so it clears the bottom-left PiP (x<410 & y>610), and the panel
+           stops at y=900 so it clears the caption band (940-1020). */
+        Object.assign($("head").style, {
+          top: HF.px(164, 260), left: HF.px(0, 96),
+          width: HF.px(HF.width, 724), textAlign: HF.pick("center", "left")
+        });
+        var HSIZE = HF.px(72, 68);            // >= HF.MINFONT.headline_min in both
+        $("h1").style.fontSize = HSIZE;
+        $("h2").style.fontSize = HSIZE;
+        $("rule").style.margin = HF.pick("22px auto 0", "22px 0 0");
+
+        Object.assign($("panelWrap").style, {
+          left: HF.px(70, 880), top: HF.px(392, 110), height: HF.px(900, 790)
+        });
+        // The panel chrome (110 head + 54 dow + 36 slack) is fixed, so only the grid
+        // gives back the height the shorter landscape panel loses.
+        $("grid").style.height = HF.px(700, 590);
+
+        Object.assign($("pill").style, {
+          left: HF.pick("50%", "96px"), top: HF.px(1086, 470),
+          gap: HF.px(22, 16), padding: HF.pick("26px 48px", "20px 34px")
+        });
+        Object.assign($("pillIcon").style, {
+          width: HF.px(58, 48), height: HF.px(58, 48), borderRadius: HF.px(16, 13)
+        });
+        $("pillTitle").style.fontSize = HF.px(56, 42);
+        $("pillSub").style.fontSize = HF.px(36, 30);
+
+        // ---- headline ----
+        Object.assign($("h1").style, { fontFamily: F, color: C.text });
+        $("h1").textContent = c.headlineTop;
+        Object.assign($("h2").style, { fontFamily: F, color: C.accent2 });
+        $("h2").textContent = c.headlineEnd;
+        $("rule").style.background = "linear-gradient(90deg, " + C.accent + ", " + C.accent2 + ")";
+
+        // ---- panel shell ----
+        $("panelGlow").style.boxShadow = "0 0 60px " + HF.rgba(C.accent, 0.28);
+        Object.assign($("panel").style, {
+          backgroundColor: C.dark_bg,
+          backgroundImage: "linear-gradient(180deg, " + W(0.06) + " 0%, " + W(0.035) + " 100%)",
+          border: "1px solid " + W(0.08),
+          boxShadow: "0 50px 120px rgba(0,0,0,0.6)"
+        });
+
+        brandBar($("calhead"));
+        Object.assign($("calTitle").style, { fontFamily: F, color: C.text });
+        $("calTitle").textContent = c.calTitle;
+        Object.assign($("calSub").style, { fontFamily: F, color: W(0.85) });
+        $("calSub").textContent = c.calSub;
+        Array.prototype.forEach.call($("dots").children, function (d) {
+          d.style.background = W(0.16);
+        });
+
+        $("dow").style.borderBottom = "1px solid " + W(0.04);
+        DOW.forEach(function (d) {
+          $("dow").appendChild(HF.el("div", null, { fontFamily: F, color: M(0.4) }, d));
+        });
+
+        // ---- day grid ----
+        var count = Math.max(0, Math.min(POST_CELLS.length, c.postCount == null ? 12 : c.postCount));
+        var posts = POST_CELLS.slice(0, count); // ponytail: TSX ignores postCount; slicing keeps the default identical
+        var grid = $("grid"), tiles = [], badges = [], keys = [];
+
+        for (var i = 0; i < 28; i++) {
+          var cell = HF.el("div", "cell", {
+            background: W(0.035), border: "1px solid " + W(0.06)
+          });
+          cell.appendChild(HF.el("div", "daynum", { fontFamily: F, color: M(0.3) }, i + 1));
+
+          var k = posts.indexOf(i);
+          if (k !== -1) {
+            var tile = HF.el("div", "tile", {
+              backgroundColor: k % 2 === 0 ? C.accent : "transparent",
+              backgroundImage: k % 2 === 0
+                ? "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.42) 100%)"
+                : "linear-gradient(180deg, " + M(0.07) + " 0%, " + M(0.02) + " 100%)",
+              border: "1px solid " + M(0.1)
+            });
+            tile.appendChild(HF.el("div", "tilebar", {
+              background: "linear-gradient(90deg, " + C.accent + ", " + C.accent2 + ")"
+            }));
+            cell.appendChild(tile);
+
+            var badge = HF.el("div", "badge", { background: GREEN });
+            badge.innerHTML = checkSvg(16, "rgba(0,0,0,0.85)");
+            cell.appendChild(badge);
+
+            tiles.push(tile); badges.push(badge); keys.push(k);
+          }
+          grid.appendChild(cell);
+        }
+
+        // ---- summary pill ----
+        brandBar($("pill"));
+        $("pill").style.boxShadow = "0 26px 70px " + HF.rgba(C.accent, 0.55);
+        $("pillIcon").style.background = W(0.18);
+        $("pillIcon").innerHTML = checkSvg(HF.pick(34, 28), C.text);
+        Object.assign($("pillTitle").style, { fontFamily: F, color: C.text });
+        $("pillTitle").textContent = c.summary;
+        Object.assign($("pillSub").style, { fontFamily: F, color: W(0.9) });
+        $("pillSub").textContent = c.summarySub;
+        // Vertical centres the pill on the frame; landscape anchors it to the left column.
+        gsap.set("#pill", { xPercent: HF.pick(-50, 0) });
+
+        // ponytail: one live check instead of trusting the comment above — logs if any
+        // anchor drifts into that ratio's PiP corner or caption band.
+        ["head", "panelWrap", "pill"].forEach(function (id) {
+          var r = $(id).getBoundingClientRect();
+          if (HF.collides(r.left, r.top, r.width, r.height)) {
+            console.warn("content-calendar: #" + id + " collides in " + HF.R.name, r);
+          }
+        });
+
+        // ---- timeline ----
+        var at = c.summaryAt == null ? 3.94 : c.summaryAt;
+        var dropAt = function (k) { return 0.62 + k * 0.165; };
+        var tl = gsap.timeline({ paused: true });
+
+        tl.from("#head", { y: 26, opacity: 0, duration: 0.8, ease: "power3.out" }, 0);
+        tl.from("#panelWrap", {
+          y: 46, scale: 0.94, opacity: 0, transformOrigin: "50% 30%",
+          duration: 0.8, ease: "power3.out"
+        }, 0.1);
+
+        keys.forEach(function (k, n) {
+          tl.from(tiles[n], {
+            y: -50, scale: 0.6, opacity: 0, duration: 0.45, ease: "back.out(1.1)"
+          }, dropAt(k));
+          tl.from(badges[n], {
+            scale: 0.4, rotation: -12, opacity: 0, duration: 0.45, ease: "back.out(1.1)"
+          }, dropAt(k) + 0.18);
+        });
+
+        tl.from("#pill", {
+          y: 60, scale: 0.9, opacity: 0,
+          transformOrigin: HF.pick("50% 100%", "0% 100%"),
+          duration: 0.45, ease: "back.out(1.1)"
+        }, at);
+        tl.fromTo("#panelGlow", { opacity: 0 },
+          { opacity: 1, duration: 0.6, ease: "power2.out" }, at);
+
+        tl.set({}, {}, HF.dur);
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

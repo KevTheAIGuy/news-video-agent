@@ -36,7 +36,9 @@ with sync_playwright() as p:
             page.goto(a.url, wait_until="domcontentloaded", timeout=20000)
         except Exception:
             pass
-    for sel in ["button:has-text('Accept all')", "button:has-text('Accept')", "text=Accept all", "text=I agree"]:
+    for sel in ["button:has-text('Accept all')", "button:has-text('Accept additional cookies')",
+                "button:has-text('Reject additional cookies')", "button:has-text('Accept')",
+                "text=Accept all", "text=I agree"]:
         try:
             el = page.query_selector(sel)
             if el:

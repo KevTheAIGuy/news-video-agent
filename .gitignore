@@ -9,35 +9,41 @@ credentials*
 *.token
 
 # ---- dependencies / build caches (regenerated locally) ----
-remotion/node_modules/
-remotion/build/
 node_modules/
 __pycache__/
 *.pyc
 .venv/
 venv/
 
-# ---- generated media + per-video working files ----
-# Each run creates projects/<slug>/ with large regenerable media. Keep your
-# own sources if you want, but don't commit the heavy renders by default.
-projects/*/talking_head.mp4
-projects/*/vo.mp3
-projects/*/music.mp3
-projects/*/overlay.mov
-projects/*/captions.ass
-projects/*/final.mp4
-projects/*/words.json
-projects/*/broll/
-projects/*/sfx/
-projects/*/assets/
-projects/*/_assets/
-projects/*/_qc/
-projects/*/_pip/
-projects/*/remotion/_props_*.json
-projects/*/remotion/public_*/
+# ---- models (download per short-kit/README.md) ----
+short-kit/models/*
+!short-kit/models/.gitkeep
+*.onnx
 
-# keep the example project's source files (negated patterns above already allow
-# *.json/*.txt/*.md in projects/example/ since they aren't matched here)
+# ---- your videos: every project is yours, not the repo's ----
+# projects/example/ (the classic-route sample) is the only project kept in git.
+projects/*
+!projects/example/
+projects/example/*.mp4
+projects/example/*.mp3
+projects/example/*.mov
+projects/example/words.json
+projects/example/broll/
+projects/example/sfx/
+projects/example/hf/
+projects/example/_*/
+
+# finished exports
+Final Videos/
+
+# HyperFrames and QA scratch
+snapshots/
+.hyperframes/
+renders/
+
+# daily agent run output
+daily-agent/runs/
+daily-agent/.cache/
 
 # ---- OS / editor noise ----
 .DS_Store

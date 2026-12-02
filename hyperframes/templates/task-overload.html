@@ -1,0 +1,330 @@
+<!doctype html>
+<!-- task-overload — "No time to post": task chips fly in and pile up around a busy owner,
+     a POST TODAY reminder surfaces, then a LATER stamp slams (key beat = stampAt, 3.9s)
+     and the reminder gets buried.
+     content: { headlineTop, headlineMid, headlineEnd, chips[], reminderKicker,
+                reminderTitle, stamp, stampAt }
+     9x16: headline centred up top, owner low-centre, chips scattered down both edges,
+           reminder mid-frame. All content stays above y~1290 so the PiP + captions clear.
+     16x9: headline moves LEFT and left-aligns, the owner + clock move to the right edge,
+           the reminder holds the middle, and the chip scatter is re-aimed across the
+           width instead of stacked down it — the bottom-left stays empty for the PiP.
+     Only positions, six type sizes and the fly-in distance branch; every tween, the
+     build, the bury and the stamp beat are shared. Entrances only; ends settled. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      #root { position: relative; overflow: hidden; }
+
+      /* Every geometry number that differs per ratio is set from JS via HF.px/HF.pick;
+         what stays here is identical in both frames. */
+      #head { position: absolute; }
+      #head .line { font-weight: 900; letter-spacing: -1px; line-height: 0.98; }
+      #rule { width: 320px; height: 6px; border-radius: 6px; }
+
+      #clock {
+        position: absolute; width: 150px; height: 150px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 38% 32%, #242a34, #14161A);
+        border: 8px solid #3a4352; box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+      }
+      #clock .hand { position: absolute; left: 50%; top: 50%; border-radius: 4px; }
+      #hand-min { width: 6px; height: 52px; margin-left: -3px; margin-top: -52px; }
+      #hand-hr  { width: 8px; height: 38px; margin-left: -4px; margin-top: -38px; background: #9aa6ba; }
+      #pin {
+        position: absolute; left: 50%; top: 50%; width: 16px; height: 16px;
+        margin-left: -8px; margin-top: -8px; border-radius: 50%;
+      }
+
+      #owner { position: absolute; width: 300px; height: 260px; }
+      #o-head {
+        position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+        width: 116px; height: 116px; border-radius: 50%;
+        background: linear-gradient(160deg,#cfd9e8,#aeb9cb); box-shadow: 0 8px 22px rgba(0,0,0,0.4);
+      }
+      #o-body {
+        position: absolute; left: 50%; top: 102px; transform: translateX(-50%);
+        width: 236px; height: 150px; border-radius: 118px 118px 24px 24px;
+        box-shadow: 0 14px 34px rgba(0,0,0,0.45);
+      }
+      #o-desk {
+        position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+        width: 200px; height: 110px; border-radius: 12px 12px 4px 4px;
+        background: linear-gradient(160deg,#202733,#11151d); border: 5px solid #2b323d;
+      }
+      #o-edge {
+        position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
+        width: 236px; height: 18px; border-radius: 8px;
+        background: linear-gradient(180deg,#3a4352,#222832);
+      }
+
+      .chip {
+        position: absolute; display: flex; align-items: center; gap: 16px;
+        padding: 18px 30px 18px 22px; border-radius: 60px;
+        background: linear-gradient(150deg,#2b303a 0%,#20242c 100%);
+        border: 1.5px solid rgba(212,222,236,0.14);
+        box-shadow: 0 18px 44px rgba(0,0,0,0.5);
+        font-weight: 800; letter-spacing: 1px; white-space: nowrap;
+      }
+      .chip-dot {
+        flex: 0 0 auto; width: 48px; height: 48px; border-radius: 14px;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.35);
+      }
+
+      #rem-pos { position: absolute; }
+      /* settled (buried) state — the entrance tweens run FROM the surfaced state */
+      #rem-bury { opacity: 0.26; filter: grayscale(0.9) brightness(0.55); }
+      #rem-card { padding: 28px 32px; border-radius: 32px; }
+      #rem-row { display: flex; align-items: center; gap: 22px; }
+      #rem-icon {
+        flex: 0 0 auto; width: 70px; height: 70px; border-radius: 20px; position: relative;
+        background: rgba(255,255,255,0.16); border: 1.5px solid rgba(255,255,255,0.4);
+      }
+      #rem-icon .body { position: absolute; left: 14px; top: 22px; width: 42px; height: 30px; border: 3px solid currentColor; border-radius: 5px; }
+      #rem-icon .bar  { position: absolute; left: 14px; top: 18px; width: 42px; height: 8px; background: currentColor; border-radius: 2px; }
+      #rem-kicker { font-weight: 700; letter-spacing: 3px; }
+      #rem-title { font-weight: 900; margin-top: 4px; }
+
+      /* Sized to the reminder column, not the frame, so the stamp lands on the card
+         in both ratios (in 9x16 that column is centred, so this is unchanged). */
+      #stamp-pos { position: absolute; display: flex; justify-content: center; }
+      #stamp { padding: 12px 32px; border-radius: 16px; font-weight: 900; letter-spacing: 6px; }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="head">
+        <div class="line" id="line1"></div>
+        <div class="line" id="line2"></div>
+        <div id="rule"></div>
+      </div>
+
+      <div id="clock">
+        <div class="hand" id="hand-min"></div>
+        <div class="hand" id="hand-hr"></div>
+        <div id="pin"></div>
+      </div>
+
+      <div id="owner">
+        <div id="o-head"></div>
+        <div id="o-body"></div>
+        <div id="o-desk"></div>
+        <div id="o-edge"></div>
+      </div>
+
+      <div id="chips"></div>
+
+      <div id="rem-pos">
+        <div id="rem-bury">
+          <div id="rem-card">
+            <div id="rem-row">
+              <div id="rem-icon"><div class="body"></div><div class="bar"></div></div>
+              <div>
+                <div id="rem-kicker"></div>
+                <div id="rem-title"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="stamp-pos">
+        <div id="stamp-bury"><div id="stamp"></div></div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C, font = HF.font;
+        var c = Object.assign({
+          headlineTop: "NO TIME",
+          headlineMid: "TO",
+          headlineEnd: "POST",
+          chips: ["INVOICES", "CUSTOMERS", "STAFF", "EMAILS", "ORDERS", "CALLS"],
+          reminderKicker: "REMINDER",
+          reminderTitle: "POST TODAY",
+          stamp: "LATER",
+          stampAt: 3.9
+        }, HF.content);
+
+        var $ = function (id) { return document.getElementById(id); };
+        var GREY = "#64748B";              // buried-stamp grey, verbatim from the TSX
+        var stampAt = Number(c.stampAt == null ? 3.9 : c.stampAt);
+
+        /* The reminder column. 9x16 puts it dead centre (1080/2 - 260 = 280); 16x9
+           holds the middle of a wide frame while the owner takes the right edge. */
+        var CARD_X = HF.pick(280, 560), CARD_W = HF.pick(520, 560);
+
+        /* ---------- background ---------- */
+        $("root").style.background =
+          "radial-gradient(120% 90% at 50% 36%, " + HF.rgba(C.accent, 0.1) + " 0%, " +
+          HF.rgba(C.dark_bg, 0) + " 60%), " + C.dark_bg;
+
+        /* ---------- headline ----------
+           9x16 centres it across the top. 16x9 anchors it to the safe left edge and
+           left-aligns, which frees the whole right half for the owner + clock. */
+        Object.assign($("head").style, {
+          top: HF.px(168, 150), left: HF.px(0, 96), width: HF.px(1080, 780),
+          textAlign: HF.pick("center", "left")
+        });
+        var HFONT = HF.px(116, 92);        // half the frame height in landscape, so type comes down
+        var l1 = $("line1");
+        Object.assign(l1.style, { fontFamily: font, fontSize: HFONT, color: C.text });
+        l1.appendChild(HF.el("span", null, { color: C.accent }, c.headlineTop));
+        l1.appendChild(document.createTextNode(" " + (c.headlineMid || "")));
+
+        var l2 = $("line2");
+        Object.assign(l2.style, { fontFamily: font, fontSize: HFONT, color: C.accent });
+        l2.textContent = c.headlineEnd || "";
+
+        Object.assign($("rule").style, {
+          background: "linear-gradient(90deg, " + C.accent + ", " + C.accent2 + ")",
+          margin: HF.pick("22px auto 0", "22px 0 0")
+        });
+
+        /* ---------- clock ---------- */
+        Object.assign($("clock").style, {
+          right: HF.px(96, 150), top: HF.px(470, 120)
+        });
+        $("hand-min").style.background = C.mist;
+        $("pin").style.background = C.accent;
+        // settled hand positions (TSX: sweep ends at 1080deg / 1080/12 deg)
+        gsap.set("#hand-min", { transformOrigin: "50% 100%", rotation: 1080 });
+        gsap.set("#hand-hr", { transformOrigin: "50% 100%", rotation: 90 });
+
+        /* ---------- owner figure ----------
+           9x16: low centre, under the pile. 16x9: right edge, under the clock, with the
+           bottom-left corner deliberately left to the speaker PiP. */
+        Object.assign($("owner").style, {
+          left: HF.px(390, 1470), top: HF.px(1010, 590)
+        });
+        $("o-body").style.background =
+          "linear-gradient(165deg, " + C.accent2 + " 0%, " + C.accent + " 60%, #274a7c 100%)";
+
+        /* ---------- task chips ----------
+           x is an inset from the frame edge named by `side` (-1 left, +1 right).
+           9x16 stacks them down both edges. 16x9 re-aims the scatter ACROSS the width:
+           two down the left under the headline, two on the right above the owner, two
+           spilling below the reminder — all clear of the PiP corner (x<410 & y>610). */
+        var chipPos = HF.pick([
+          { x: 80, y: 528, side: -1 }, { x: 70, y: 556, side: 1 },
+          { x: 116, y: 700, side: -1 }, { x: 96, y: 724, side: 1 },
+          { x: 128, y: 884, side: -1 }, { x: 92, y: 904, side: 1 }
+        ], [
+          { x: 96, y: 430, side: -1 }, { x: 830, y: 130, side: -1 },
+          { x: 140, y: 525, side: -1 }, { x: 150, y: 380, side: 1 },
+          { x: 470, y: 690, side: -1 }, { x: 700, y: 700, side: 1 }
+        ]);
+        var chipHost = $("chips"), chipEls = [];
+        (c.chips || []).forEach(function (label, i) {
+          var p = chipPos[i % chipPos.length];
+          var chip = HF.el("div", "chip", {
+            top: p.y + "px", fontFamily: font, fontSize: HF.px(36, 32), color: C.mist
+          });
+          chip.style[p.side < 0 ? "left" : "right"] = p.x + "px";
+          chip.appendChild(HF.el("div", "chip-dot", {
+            background: "linear-gradient(150deg, " + C.accent + ", #2f5790)"
+          }));
+          chip.appendChild(HF.el("span", null, null, label));
+          chipHost.appendChild(chip);
+          chipEls.push({ el: chip, side: p.side, at: 1.0 + i * 0.22 });
+        });
+
+        /* ---------- POST TODAY reminder ---------- */
+        Object.assign($("rem-pos").style, {
+          left: CARD_X + "px", width: CARD_W + "px", top: HF.px(612, 380)
+        });
+        Object.assign($("stamp-pos").style, {
+          left: CARD_X + "px", width: CARD_W + "px", top: HF.px(648, 416)
+        });
+        $("rem-card").style.background =
+          "linear-gradient(150deg, " + C.accent + " 0%, " + C.accent2 + " 100%)";
+        $("rem-card").style.boxShadow = "0 26px 70px " + HF.rgba(C.accent, 0.45);
+        var kicker = $("rem-kicker");
+        // 28/26px: the hard label minimum for each ratio (HF.MINFONT.label_min), no lower.
+        Object.assign(kicker.style, {
+          fontFamily: font, fontSize: HF.px(28, 26), color: HF.rgba(C.mist, 0.85)
+        });
+        kicker.textContent = c.reminderKicker || "";
+        var rtitle = $("rem-title");
+        Object.assign(rtitle.style, { fontFamily: font, fontSize: HF.px(54, 46), color: C.text });
+        rtitle.textContent = c.reminderTitle || "";
+        // the calendar glyph is white-on-accent; currentColor keeps it brand-driven
+        $("rem-icon").style.color = C.text;
+
+        /* ---------- LATER stamp (settled = buried/grey) ---------- */
+        var stamp = $("stamp");
+        Object.assign(stamp.style, {
+          fontFamily: font, fontSize: HF.px(60, 52), color: GREY, border: "6px solid " + GREY
+        });
+        stamp.textContent = c.stamp || "";
+        gsap.set(stamp, { rotation: -14 });
+        gsap.set("#stamp-bury", { y: 28 });
+
+        /* ================= timeline ================= */
+        var tl = gsap.timeline({ paused: true });
+
+        // headline / owner / clock entrances (springIn + springPop in the TSX)
+        tl.from("#head", { y: -34, opacity: 0, duration: 0.75, ease: "power3.out" }, 0);
+        tl.from("#owner", { y: 50, opacity: 0, duration: 0.75, ease: "power3.out" }, 0.45);
+        tl.from("#clock", { scale: 0, opacity: 0, duration: 0.5, ease: "back.out(1.1)" }, 0.55);
+
+        // clock hands sweep 0 -> 1080deg between 0.9s and 5.6s (time pressure)
+        var sweepEnd = Math.min(5.6, HF.dur);
+        var sweepDur = Math.max(0.1, sweepEnd - 0.9);
+        tl.from("#hand-min", { rotation: 0, duration: sweepDur, ease: "none" }, 0.9);
+        tl.from("#hand-hr", { rotation: 0, duration: sweepDur, ease: "none" }, 0.9);
+
+        // chips fly in from their own side and pile up. Landscape throws them further
+        // because two of its slots start well inboard of the frame edge.
+        var FLY = HF.pick(640, 900);
+        chipEls.forEach(function (k) {
+          tl.from(k.el, {
+            x: FLY * k.side, rotation: 8 * k.side, duration: 0.5, ease: "back.out(1.1)"
+          }, k.at);
+          tl.from(k.el, { opacity: 0, duration: 0.34, ease: "power2.out" }, k.at);
+        });
+
+        // reminder card surfaces at 2.7s
+        tl.from("#rem-card", { y: 80, scale: 0.92, opacity: 0, duration: 0.5, ease: "back.out(1.1)" }, 2.7);
+
+        // LATER slams at stampAt — the key beat
+        tl.from(stamp, { scale: 2.4, opacity: 0, duration: 0.42, ease: "power4.out" }, stampAt);
+        // colour snaps mist -> grey at stampAt+0.2 (TSX: buried > 0.4)
+        tl.from(stamp, {
+          color: C.mist, borderColor: C.mist, duration: 0.2, ease: "steps(1)"
+        }, stampAt);
+
+        // ...and the reminder gets buried under the pile (this IS the settled end state)
+        // Landscape sinks it less: 210px of drop is a fifth of the whole frame there,
+        // and it would push the buried card into the caption band.
+        gsap.set("#rem-bury", { y: HF.pick(210, 150), scale: 0.88 });
+        tl.from("#rem-bury", {
+          y: 0, scale: 1, opacity: 1, filter: "grayscale(0) brightness(1)",
+          duration: 0.5, ease: "power2.inOut"
+        }, stampAt);
+        tl.from("#stamp-bury", { y: 0, duration: 0.5, ease: "power2.inOut" }, stampAt);
+
+        // hold the settled frame out to the full scene length
+        tl.set({}, {}, HF.dur);
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,324 @@
+<!doctype html>
+<!-- reviews — Google-style social proof: a header whose 5 stars fill up to the business
+     rating, then a carousel of white review cards sliding in from the right, with progress
+     dots pinned near the bottom.
+     content: { business: { name, rating, count, cityState? },
+                reviews: [{ name, text, stars }] }
+     1:1 port of remotion/src/templates/Reviews.tsx @30fps:
+       header springIn(delay 4)      -> 0.133s
+       star fill interpolate 6..34   -> 0.200s .. 1.133s
+       carousel starts frame 30      -> 1.000s, per-card = max(60, (N-30)/n) frames,
+       slide in over 14f (0.467s), slide out over the last 12f (0.400s).
+     The LAST card never slides out, so the scene ends on its settled state.
+
+     TWO ANCHOR SETS, one file.
+     9x16 stacks: header at the top, one card centred, dots above the bottom safe zone.
+     16x9 cannot stack that. The frame is 1080 tall, and the bottom-left 410x470 belongs to
+     the speaker PiP with the caption band (940-1020) directly under it, so the real usable
+     box is 96..1824 x 60..940 with a hole bitten out of the bottom-left. Landscape
+     therefore splits into two columns: the rating header sits left-aligned in the left
+     column, well above the PiP, and the carousel runs a WIDER 1040px card in the right
+     column where nothing is excluded, with the dots under it. Same card, same timeline,
+     different anchors.
+     Card copy should stay under ~130 chars in either ratio. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      #root { position: relative; overflow: hidden; }
+      #glow { position: absolute; inset: 0; }
+      /* Ratio-dependent geometry (top/left/width/alignment) is set in JS, never here. */
+      #header { position: absolute; }
+      #rating-row { display: flex; align-items: center; gap: 16px; margin-top: 22px; }
+      .stars { display: flex; }
+      .stage {
+        position: absolute; box-sizing: border-box;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+      }
+      .card { border-radius: 24px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); }
+      .rtext { line-height: 1.4; margin-top: 24px; }
+      .who { display: flex; align-items: center; gap: 12px; margin-top: 28px; }
+      .avatar {
+        border-radius: 50%; font-weight: 800;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .rname { font-weight: 700; }
+      .src { display: flex; align-items: center; gap: 8px; }
+      .src svg { display: block; }
+      #dots {
+        position: absolute; inset: 0; box-sizing: border-box;
+        display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+      }
+      #dots > div { display: flex; gap: 16px; }
+      .dot { height: 16px; border-radius: 8px; }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="glow"></div>
+      <div id="header">
+        <div id="kicker">What people say about</div>
+        <div id="bizname"></div>
+        <div id="rating-row"></div>
+        <div id="count"></div>
+      </div>
+      <div id="dots"><div id="dotrow"></div></div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C, FONT = HF.font, GOLD = HF.SEMANTIC.gold;
+        // Literal from Reviews.tsx: the card is a deliberately LIGHT surface (a Google
+        // review card), so these three are part of the design, not invented brand colors.
+        var CARD_BG = "#ffffff", EMPTY_STAR = "#d8dce3", SRC_GREY = "#64748b";
+
+        var DEFAULT = {
+          business: { name: "Your Business", rating: 4.9, count: 200 },
+          reviews: [
+            { name: "Sam", text: "Genuinely the best experience I've had. Fast, friendly and professional from start to finish.", stars: 5 },
+            { name: "Alex", text: "They went above and beyond. I felt taken care of the entire time and the results speak for themselves.", stars: 5 }
+          ]
+        };
+        var c = Object.assign({}, DEFAULT, HF.content);
+        // per-field merge so a partial business block can't crash the render
+        var B = Object.assign({}, DEFAULT.business, c.business);
+        var reviews = (c.reviews && c.reviews.length) ? c.reviews : DEFAULT.reviews;
+
+        var FPS = 30, N = Math.round(HF.dur * FPS);
+        var f = function (frames) { return frames / FPS; };
+
+        document.getElementById("root").style.background = C.dark_bg;
+        // The glow tracks the composition's focal point, which moves with the ratio:
+        // top-centre over the stacked header, mid-right behind the landscape card column.
+        document.getElementById("glow").style.backgroundImage =
+          "radial-gradient(circle at " + HF.pick("50% 12%", "66% 42%") + ", " +
+          HF.rgba(C.accent, 0.18) + ", transparent 55%)";
+
+        // ponytail: static SVG strings, no user data interpolated — same paths as lib/icons.tsx
+        var STAR_D = "M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z";
+        function starSvg(size, color) {
+          return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24">' +
+            '<path fill="' + color + '" d="' + STAR_D + '"/></svg>';
+        }
+        function googleG(size) {
+          return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24">' +
+            '<path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.28 1.48-1.12 2.73-2.39 3.58v2.97h3.86c2.26-2.09 3.55-5.17 3.55-8.79z"/>' +
+            '<path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-2.97c-1.07.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>' +
+            '<path fill="#FBBC05" d="M5.27 14.32c-.24-.72-.38-1.49-.38-2.32s.14-1.6.38-2.32V6.59H1.29C.47 8.23 0 10.06 0 12s.47 3.77 1.29 5.41l3.98-3.09z"/>' +
+            '<path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.59l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75z"/></svg>';
+        }
+        function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+        // A row of 5 stars whose gold fill is clipped per star (FillStar in the TSX).
+        function starsRow(size, gap) {
+          var node = HF.el("div", "stars", { gap: gap + "px" }), clips = [];
+          for (var i = 0; i < 5; i++) {
+            var wrap = HF.el("div", null, { position: "relative", width: size + "px", height: size + "px" });
+            var base = HF.el("div", null, { position: "absolute", top: "0", left: "0", lineHeight: "0" });
+            base.innerHTML = starSvg(size, EMPTY_STAR);
+            var clip = HF.el("div", null, {
+              position: "absolute", top: "0", left: "0", height: size + "px",
+              width: "0px", overflow: "hidden", lineHeight: "0"
+            });
+            clip.innerHTML = starSvg(size, GOLD);
+            wrap.appendChild(base); wrap.appendChild(clip);
+            node.appendChild(wrap); clips.push(clip);
+          }
+          return { node: node, clips: clips, size: size };
+        }
+        function paintStars(row, value) {
+          for (var i = 0; i < 5; i++) {
+            row.clips[i].style.width = (clamp01(value - i) * row.size) + "px";
+          }
+        }
+
+        /* ---------- THE two anchor sets ----------
+           The only geometry that differs between the ratios. Everything after this reads
+           these two objects, so the card, the timeline and the dot logic are written once. */
+        var SIDE = HF.SAFE.side;
+        // Where the landscape card column starts. Kept tight against the header column
+        // on purpose: pushed further right the two blocks stick to opposite edges with a
+        // dead gulf between them, which reads as two unrelated cards, not one layout.
+        var COLGAP = 700;
+        var HEAD = HF.vertical
+          ? { top: 200, width: HF.width - SIDE * 2, align: "center", text: "center" }
+          // Left column, top-anchored at 240 so the block ends near y=460, comfortably
+          // above the landscape PiP's top edge (610) even if the name wraps to two lines.
+          : { top: 240, width: COLGAP - SIDE - 60, align: "flex-start", text: "left" };
+
+        var header = document.getElementById("header");
+        Object.assign(header.style,
+          { top: HEAD.top + "px", left: SIDE + "px", width: HEAD.width + "px", textAlign: HEAD.text });
+        document.getElementById("rating-row").style.justifyContent = HEAD.align;
+
+        Object.assign(document.getElementById("kicker").style,
+          { fontFamily: FONT, fontSize: HF.px(46, 38), fontWeight: "700", color: C.text });
+
+        var bizname = document.getElementById("bizname");
+        Object.assign(bizname.style,
+          { fontFamily: FONT, fontSize: HF.px(60, 50), fontWeight: "800", color: C.accent, marginTop: "8px" });
+        bizname.textContent = B.name;
+
+        var headStars = starsRow(HF.pick(48, 40), 6);
+        var ratingRow = document.getElementById("rating-row");
+        ratingRow.appendChild(headStars.node);
+        ratingRow.appendChild(HF.el("span", null,
+          { fontFamily: FONT, fontSize: HF.px(48, 40), fontWeight: "800", color: C.text },
+          Number(B.rating).toFixed(1)));
+        paintStars(headStars, 0);
+
+        var count = document.getElementById("count");
+        Object.assign(count.style,
+          { fontFamily: FONT, fontSize: HF.px(32, 26), color: C.mist, opacity: "0.8", marginTop: "6px" });
+        count.textContent = "Based on " + HF.fmt(B.count, 0, true) + " reviews";
+
+        /* ---------- review cards ----------
+           Landscape gets the WIDER measure, because that is the room it actually has: the
+           same review runs two long lines instead of three short ones, which is what stops
+           the card reading as a portrait card parked in a corner. Type steps down a notch.
+           What changes most is the box the card lives in, full frame versus right column. */
+        var CARD_W = HF.pick(960, 1040);
+        var STAGE = HF.vertical
+          ? { left: 0, right: 0, top: 0, bottom: 0, padTop: 120, clip: "visible" }
+          // top 60 / bottom 240 centres the card on y=450, far clear of the caption band,
+          // and leaves the dot row room underneath. Clipped so an outgoing card slides out
+          // behind the column edge instead of travelling across the header to its left.
+          : { left: COLGAP, right: SIDE, top: 60, bottom: 240, padTop: 0, clip: "hidden" };
+
+        var root = document.getElementById("root");
+        var cards = reviews.map(function (r, i) {
+          var stage = HF.el("div", "stage", {
+            left: STAGE.left + "px", right: STAGE.right + "px",
+            top: STAGE.top + "px", bottom: STAGE.bottom + "px",
+            paddingTop: STAGE.padTop + "px", overflow: STAGE.clip
+          });
+          var slider = HF.el("div", null, { width: CARD_W + "px" });
+          var card = HF.el("div", "card", { background: CARD_BG, padding: HF.px(44, 40) });
+
+          var cardStars = starsRow(HF.pick(34, 30), 6);
+          paintStars(cardStars, r.stars == null ? 5 : Number(r.stars));
+          card.appendChild(cardStars.node);
+
+          card.appendChild(HF.el("div", "rtext",
+            { fontFamily: FONT, fontSize: HF.px(38, 32), color: C.ink },
+            "“" + (r.text || "") + "”"));
+
+          var who = HF.el("div", "who");
+          var AV = HF.pick(56, 48);
+          who.appendChild(HF.el("div", "avatar",
+            { width: AV + "px", height: AV + "px", background: C.accent, color: C.text,
+              fontFamily: FONT, fontSize: HF.px(28, 24) },
+            String(r.name || "?").charAt(0)));
+          var meta = HF.el("div");
+          meta.appendChild(HF.el("div", "rname",
+            { fontFamily: FONT, fontSize: HF.px(32, 28), color: C.ink }, r.name || ""));
+          var src = HF.el("div", "src");
+          var g = HF.el("div", null, { lineHeight: "0" });
+          g.innerHTML = googleG(HF.pick(26, 22));
+          src.appendChild(g);
+          src.appendChild(HF.el("span", null,
+            { fontFamily: FONT, fontSize: HF.px(28, 24), color: SRC_GREY }, "Google Review"));
+          meta.appendChild(src);
+          who.appendChild(meta);
+          card.appendChild(who);
+
+          slider.appendChild(card);
+          stage.appendChild(slider);
+          // Only one card is on screen at a time (the TSX renders exactly one).
+          if (i > 0) stage.style.visibility = "hidden";
+          root.appendChild(stage);
+          return { stage: stage, slider: slider, card: card };
+        });
+
+        /* ---------- progress dots ----------
+           Vertical pins them above the bottom safe zone. Landscape has nothing to spare
+           down there, so they sit under the card in the right column instead. */
+        var dotsBox = document.getElementById("dots");
+        if (HF.vertical) {
+          dotsBox.style.paddingBottom = "250px";
+        } else {
+          Object.assign(dotsBox.style,
+            { left: COLGAP + "px", right: SIDE + "px", top: "auto", bottom: "380px" });
+        }
+
+        var DOT_OFF = HF.rgba(C.text, 0.25);
+        var dotrow = document.getElementById("dotrow");
+        var dots = reviews.map(function (_, i) {
+          var d = HF.el("div", "dot", {
+            width: i === 0 ? "40px" : "16px",
+            background: i === 0 ? C.accent : DOT_OFF
+          });
+          dotrow.appendChild(d);
+          return d;
+        });
+
+        /* ---------- timeline ---------- */
+        var CAROUSEL = f(30);
+        var per = f(Math.max(60, Math.round((N - 30) / reviews.length)));
+        var IN_DUR = f(14), OUT_DUR = f(12);
+        var SLIDE = 620;
+
+        var tl = gsap.timeline({ paused: true });
+
+        // springIn(damping 200) is overdamped — no overshoot, so power2.out matches it.
+        tl.from(header, { opacity: 0, y: 30, duration: 0.8, ease: "power2.out" }, f(4));
+
+        // Star fill: Remotion interpolate is linear, so ease "none". Writing widths from a
+        // tweened proxy keeps the fill a pure function of timeline position (seekable).
+        var proxy = { v: 0 };
+        tl.to(proxy, {
+          v: Number(B.rating), duration: f(34 - 6), ease: "none",
+          onUpdate: function () { paintStars(headStars, proxy.v); }
+        }, f(6));
+
+        cards.forEach(function (cd, i) {
+          var start = CAROUSEL + i * per;
+          gsap.set(cd.slider, { x: SLIDE });
+          if (i > 0) {
+            // hand-off: the outgoing card disappears exactly as the next one enters
+            tl.set(cards[i - 1].stage, { visibility: "hidden" }, start);
+            tl.set(cd.stage, { visibility: "visible" }, start);
+            tl.set(dots[i - 1], { width: "16px", background: DOT_OFF }, start);
+            tl.set(dots[i], { width: "40px", background: C.accent }, start);
+          }
+          tl.fromTo(cd.slider, { x: SLIDE }, { x: 0, duration: IN_DUR, ease: "none" }, start);
+          // Slide-out only between cards — the LAST card settles at x:0 and stays there,
+          // so the final frame is the settled state make_final.py cross-dissolves out of.
+          if (i < cards.length - 1) {
+            tl.to(cd.slider, { x: -SLIDE, duration: OUT_DUR, ease: "none" }, start + per - OUT_DUR);
+          }
+        });
+
+        tl.set({}, {}, HF.dur);
+
+        /* The one check on the anchor sets above: whatever geometry this ratio picked, the
+           settled header, the first card and the dot row have to clear this ratio's PiP
+           corner and caption band. Warns rather than throws, so a long review still
+           renders and the warning lands in the render log. */
+        [["header", header], ["card", cards[0].card], ["dots", dotrow]].forEach(function (p) {
+          var r = p[1].getBoundingClientRect();
+          if (HF.collides(r.left, r.top, r.width, r.height)) {
+            console.warn("reviews: " + p[0] + " collides with the " + HF.R.name +
+              " PiP/caption zone", r.left, r.top, r.width, r.height);
+          }
+        });
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

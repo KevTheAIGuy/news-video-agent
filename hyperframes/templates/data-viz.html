@@ -1,0 +1,467 @@
+<!doctype html>
+<!-- data-viz — dashboard card: KPI count-up, animated bars, donut, trend line.
+     content: { title, source?, kpi:{countTo,prefix,suffix,decimals,label,yoy},
+                bars:[{label,value}], donut:[{label,value,color?}], line:{labels,values} }
+     1:1 port of remotion/src/templates/DataViz.tsx (+ lib/AnimatedBar, CountUp, icons).
+     Remotion frame delays are carried over verbatim and divided by fps, so the beats land
+     where they did: title f0-12 · kpi panel f10 (count f14+40, yoy f48) · bars f26 (bar i
+     f32+10i) · donut f50 (arc i f56+16i, legend i f66+8i) · line f74 (sweep f80->f134).
+     springIn(damping 200) is overdamped -> power2.out/0.8s (quote.html's mapping).
+     Entrances only; the scene ends on its settled final state.
+
+     TWO ANCHOR SETS, ONE CARD.
+     9x16  one column: head, then every panel stacked, centred in the safe box.
+     16x9  an L. The frame's bottom-left 410x320 belongs to the speaker PiP, so the
+           left column (head + the KPI) stops above it and the charts take a tall
+           column down the right, beside the KPI rather than under it. Every number
+           that differs comes from HF.px / HF.pick; everything else is shared. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      #root { position: relative; overflow: hidden; }
+      #source-frame { position: absolute; overflow: hidden; border-radius: 34px; }
+      #source-image { width: 100%; height: 100%; object-fit: cover; display: block; }
+      #source-shade { position: absolute; inset: 0; }
+      #glow { position: absolute; inset: 0; }
+      /* Geometry (left/top/width/height) is set from JS off HF.safeBox(). */
+      .col { position: absolute; display: flex; flex-direction: column; gap: var(--gap); }
+      #title { font-size: var(--fs-title); font-weight: 800; line-height: 1.1; }
+      #source { font-size: var(--fs-source); margin-top: 4px; }
+      .panel {
+        width: 100%; border-radius: var(--radius); padding: var(--pad); box-sizing: border-box;
+        display: flex; flex-direction: column;
+      }
+      .ptitle { font-size: var(--fs-ptitle); font-weight: 700; opacity: 0.85; margin-bottom: 18px; }
+      .kpi-val { font-size: var(--fs-kpi); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+      .kpi-trend { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+      .bars { display: flex; flex-direction: column; gap: var(--bar-gap); margin-top: 12px; }
+      .bar-row { display: flex; align-items: center; gap: 20px; }
+      .bar-label { width: var(--bar-labw); font-size: var(--fs-label); font-weight: 600; text-align: right; }
+      .bar-track { position: relative; flex: 1; height: var(--bar-h); border-radius: var(--bar-r); }
+      .bar-fill { position: absolute; left: 0; top: 0; height: var(--bar-h); border-radius: var(--bar-r); }
+      /* rides the fill's right edge, so one width tween moves both */
+      .bar-val {
+        position: absolute; left: calc(100% + 16px); top: 0; height: var(--bar-h);
+        display: flex; align-items: center; font-size: var(--fs-label); font-weight: 700;
+        white-space: nowrap; font-variant-numeric: tabular-nums;
+      }
+      .drow { display: flex; align-items: center; gap: var(--drow-gap); }
+      .dlegend { display: flex; flex-direction: column; gap: 12px; }
+      .dleg { display: flex; align-items: center; gap: 14px; }
+      .dswatch { width: var(--sw); height: var(--sw); border-radius: 6px; }
+      .dlabel { font-size: var(--fs-label); font-weight: 600; }
+      .dvalue { font-size: var(--fs-label); opacity: 0.85; font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="source-frame">
+        <img id="source-image" alt="Official source page" />
+        <div id="source-shade"></div>
+      </div>
+      <div id="glow"></div>
+      <div id="col" class="col">
+        <div id="head">
+          <div id="title"></div>
+          <div id="source"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C, fps = HF.fps || 30;
+        var F = function (fr) { return fr / fps; };           // Remotion frame -> seconds
+        var SPRING = 0.8;                                     // springIn(damping 200) settle
+        var NS = "http://www.w3.org/2000/svg";
+        var V = HF.vertical;
+
+        /* ---- the branched numbers, in one place -----------------------------
+           Landscape has 1080px of height against vertical's 1920, so type comes
+           down ~0.8x (never under HF.MINFONT) and the chart furniture shrinks with
+           it. Widths do NOT shrink: the right column is wider than the vertical
+           card, so the bars run longer. */
+        var rs = document.documentElement.style;
+        rs.setProperty("--gap", HF.px(22, 20));
+        rs.setProperty("--pad", HF.px(32, 26));
+        rs.setProperty("--radius", HF.px(26, 22));
+        rs.setProperty("--fs-title", HF.px(56, 44));       // headline_min 56 / 44
+        rs.setProperty("--fs-source", HF.px(28, 24));      // label_min 28 / 24
+        rs.setProperty("--fs-ptitle", HF.px(32, 26));
+        rs.setProperty("--fs-kpi", HF.px(130, 106));
+        rs.setProperty("--fs-label", HF.px(30, 26));
+        rs.setProperty("--bar-h", HF.px(46, 44));
+        rs.setProperty("--bar-r", "10px");
+        rs.setProperty("--bar-gap", HF.px(26, 24));
+        rs.setProperty("--bar-labw", HF.px(150, 130));
+        rs.setProperty("--sw", HF.px(22, 19));
+        rs.setProperty("--drow-gap", HF.px(40, 30));
+        var PAD = HF.pick(32, 26);
+
+        var c = Object.assign({
+          title: "Results",
+          kpi: { countTo: 2.6, prefix: "$", suffix: "M", decimals: 1,
+                 label: "Annual revenue", yoy: 166 },
+          bars: [{ label: "Enterprise", value: 769 }, { label: "Pro", value: 638 },
+                 { label: "Starter", value: 293 }], sourceImage: "", imagePosition: "center 40%"
+        }, HF.content);
+        var palette = [C.accent, C.accent2, HF.SEMANTIC.green, HF.SEMANTIC.gold, HF.SEMANTIC.red];
+
+        var root = document.getElementById("root");
+        root.style.background = C.dark_bg;
+        document.getElementById("glow").style.backgroundImage =
+          "radial-gradient(circle at 50% 0%, " + HF.rgba(C.accent, 0.14) + ", transparent 50%)";
+
+        var sourceFrame = document.getElementById("source-frame");
+        if (c.sourceImage) {
+          Object.assign(sourceFrame.style, {
+            left: HF.px(54, 740), top: HF.px(160, 70),
+            width: HF.px(972, 1120), height: HF.px(400, 540),
+            border: "2px solid " + HF.rgba(C.mist, 0.12),
+            opacity: HF.pick(0.9, 0.18)
+          });
+          var sourceImage = document.getElementById("source-image");
+          sourceImage.src = c.sourceImage;
+          sourceImage.style.objectPosition = c.imagePosition;
+          sourceImage.style.filter = V ? "saturate(.65) brightness(.95)" : "saturate(.55) contrast(1.12) brightness(.62)";
+          document.getElementById("source-shade").style.background =
+            "linear-gradient(180deg, " + HF.rgba(C.dark_bg, 0.08) + ", " + HF.rgba(C.dark_bg, HF.pick(0.12, 0.72)) + ")";
+          // Preserve the selected article region instead of slicing a whole webpage.
+          if (c.imageViewBox) {
+            var viewport = document.createElementNS(NS, "svg");
+            viewport.setAttribute("viewBox", c.imageViewBox.join(" "));
+            viewport.setAttribute("preserveAspectRatio", "xMidYMid meet");
+            Object.assign(viewport.style, {width:"100%", height:"100%", display:"block", overflow:"hidden"});
+            var plate = document.createElementNS(NS, "image");
+            plate.setAttribute("href", c.sourceImage);
+            plate.setAttribute("width", c.imageSize[0]);
+            plate.setAttribute("height", c.imageSize[1]);
+            viewport.appendChild(plate);
+            sourceImage.replaceWith(viewport);
+            sourceFrame.style.opacity = "1";
+            document.getElementById("source-shade").style.display = "none";
+          }
+        } else { sourceFrame.style.display = "none"; }
+
+        /* ---- columns --------------------------------------------------------
+           Vertical: one column, colB IS colA, so every panel stacks exactly as it
+           always did. Landscape: colA is a short left column that must clear the
+           PiP, colB a tall chart column beside it. */
+        var box = HF.safeBox();
+        var BOTTOM = Math.min(box.bottom, HF.EXCLUDE.caption_band[0] - 10);
+        var colA = document.getElementById("col"), colB = colA;
+        var LW = HF.pick(box.w, 570), GUT = 44;              // left-column width
+
+        if (V) {
+          Object.assign(colA.style, { left: box.x + "px", width: box.w + "px", top: box.y + "px" });
+        } else {
+          colB = HF.el("div", "col");
+          root.appendChild(colB);
+          Object.assign(colA.style, {
+            left: box.x + "px", top: box.y + "px", width: LW + "px",
+            height: (HF.EXCLUDE.pip_y_min - box.y) + "px", justifyContent: "center"
+          });
+          Object.assign(colB.style, {
+            left: (box.x + LW + GUT) + "px", top: box.y + "px",
+            width: (box.right - box.x - LW - GUT) + "px", height: (BOTTOM - box.y) + "px",
+            justifyContent: "center"
+          });
+        }
+
+        var title = document.getElementById("title");
+        Object.assign(title.style, { fontFamily: HF.font, color: C.text });
+        title.textContent = c.title || "";
+
+        var source = document.getElementById("source");
+        if (c.source) {
+          Object.assign(source.style, { fontFamily: HF.font, color: C.mist, opacity: 0.7 });
+          source.textContent = c.source;
+        } else {
+          source.style.display = "none";
+        }
+
+        function sv(tag, attrs) {
+          var n = document.createElementNS(NS, tag);
+          for (var k in attrs) n.setAttribute(k, attrs[k]);
+          return n;
+        }
+
+        function panel(target, minH, titleText, titleGap) {
+          var css = {
+            // minHeight is a 9x16 number; landscape sizes its charts off SHARE instead.
+            minHeight: (target === colB && !V ? 0 : minH) + "px",
+            background: HF.rgba(C.text, 0.05),
+            border: "1px solid " + HF.rgba(C.text, 0.1)
+          };
+          var p = HF.el("div", "panel", css);
+          if (titleText) {
+            p.appendChild(HF.el("div", "ptitle", {
+              fontFamily: HF.font, color: C.mist,
+              marginBottom: (titleGap == null ? 18 : titleGap) + "px"
+            }, titleText));
+          }
+          target.appendChild(p);
+          return p;
+        }
+
+        var tl = gsap.timeline({ paused: true }), delay = 10;
+        function enter(p, at) {
+          tl.from(p, { opacity: 0, scale: 0.86, duration: SPRING, ease: "power2.out" }, at);
+        }
+        tl.from(title, { opacity: 0, duration: F(12), ease: "none" }, 0);
+        if (c.sourceImage) tl.from(sourceFrame, { opacity: 0, scale: 1.06, duration: 1.1, ease: "power2.out" }, 0.12);
+        if (c.source) tl.from(source, { opacity: 0, duration: F(13), ease: "none" }, F(5));
+
+        // ---------- KPI ----------
+        if (c.kpi) {
+          var k = c.kpi;
+          // Landscape puts the KPI in the left column; the charts then sit beside it.
+          var kp = panel(colA, 280, k.label);
+          var val = HF.el("div", "kpi-val", { fontFamily: HF.font, color: C.text });
+          kp.appendChild(val);
+          enter(kp, F(delay));
+          HF.countUp(tl, val, {
+            to: k.countTo, decimals: k.decimals || 0, prefix: k.prefix || "",
+            suffix: k.suffix || "", duration: F(40), ease: "none"
+          }, F(delay + 4));
+
+          /* yoy is a NUMBER (e.g. 166 or -12). A string like "+212% YoY" coerces to NaN,
+             and NaN >= 0 is false, so it used to render a growth figure as a red DOWN
+             arrow: a silently inverted meaning in a published video. Parse it, and if it
+             is not a real number draw no trend at all rather than a confident wrong one. */
+          var yoyNum = (typeof k.yoy === "number") ? k.yoy
+                     : (k.yoy == null ? NaN : parseFloat(String(k.yoy).replace(/[^0-9.+-]/g, "")));
+          if (isFinite(yoyNum)) {
+            var up = yoyNum >= 0, tone = up ? HF.SEMANTIC.green : HF.SEMANTIC.red;
+            var trend = HF.el("div", "kpi-trend");
+            // ponytail: static icons.tsx ArrowUp path, no user data interpolated
+            var asz = HF.pick(40, 34);
+            var arrow = sv("svg", { width: asz, height: asz, viewBox: "0 0 24 24" });
+            arrow.appendChild(sv("path", {
+              fill: tone, d: "M12 4l8 10h-5v6h-6v-6H4z",
+              transform: up ? "" : "rotate(180 12 12)"
+            }));
+            trend.appendChild(arrow);
+            trend.appendChild(HF.el("span", null, {
+              fontFamily: HF.font, fontSize: HF.px(38, 32), fontWeight: 700, color: tone
+            }, (up ? "+" : "") + yoyNum + "%"));
+            trend.appendChild(HF.el("span", null, { fontFamily: HF.font,
+              fontSize: HF.px(30, 26), color: C.mist, opacity: 0.8 }, "year over year"));
+            kp.appendChild(trend);
+            tl.from(trend, { opacity: 0, duration: SPRING, ease: "power2.out" }, F(delay + 38));
+          }
+          delay += 16;
+        }
+
+        // The chart column's inner width drives every chart's drawing width.
+        var INNER = colB.clientWidth - PAD * 2;
+        /* Landscape gives the chart column 870px of height for one, two or three
+           panels. Rather than shrink 9x16 chart sizes and leave the bottom third of
+           the frame dead, each chart grows into its share of that column (clamped, so
+           three bars do not become three slabs). Vertical keeps its fixed sizes. */
+        var NCH = (c.bars && c.bars.length ? 1 : 0) +
+                  (c.donut && c.donut.length ? 1 : 0) +
+                  (c.line && c.line.values && c.line.values.length ? 1 : 0);
+        var SHARE = (colB.clientHeight - HF.pick(22, 20) * Math.max(0, NCH - 1)) /
+                    Math.max(1, NCH);
+        function clamp(lo, v, hi) { return Math.max(lo, Math.min(hi, Math.floor(v))); }
+
+        // ---------- BARS ----------
+        if (c.bars && c.bars.length) {
+          var d0 = delay;
+          var bp = panel(colB, 340, c.barsTitle || "Breakdown");
+          var wrap = HF.el("div", "bars");
+          bp.appendChild(wrap);
+          enter(bp, F(d0));
+
+          // % of the track, not 560px: the landscape track is far wider, and a
+          // fixed pixel bar would leave it two-thirds empty.
+          var FULL = HF.pick(77, 80);
+          if (!V) {
+            var bg = 28, nb = c.bars.length;                     // bp height = pad + ptitle
+            var bh = clamp(40, (SHARE - bp.offsetHeight - 12 - bg * (nb - 1)) / nb, 124);
+            rs.setProperty("--bar-gap", bg + "px");
+            rs.setProperty("--bar-h", bh + "px");
+            rs.setProperty("--bar-r", Math.min(20, Math.round(bh * 0.16)) + "px");
+          }
+          var max = Math.max.apply(null, c.bars.map(function (b) { return b.value; })) || 1;
+          c.bars.forEach(function (b, i) {
+            var row = HF.el("div", "bar-row");
+            row.appendChild(HF.el("div", "bar-label", { fontFamily: HF.font, color: C.mist }, b.label));
+            var track = HF.el("div", "bar-track", { background: HF.rgba(C.text, 0.06) });
+            var fill = HF.el("div", "bar-fill", {
+              width: (b.value / max) * FULL + "%",
+              background: "linear-gradient(90deg, " + C.accent + ", " + C.accent2 + ")"
+            });
+            var bval = HF.el("div", "bar-val", { fontFamily: HF.font, color: C.text });
+            fill.appendChild(bval);
+            track.appendChild(fill);
+            row.appendChild(track);
+            wrap.appendChild(row);
+
+            var at = F(d0 + 6 + i * 10);
+            tl.from(fill, { width: 0, duration: SPRING, ease: "power2.out" }, at);
+            HF.countUp(tl, bval, { to: b.value, suffix: c.barsSuffix || "", duration: SPRING, ease: "power2.out" }, at);
+            // AnimatedBar reveals the value across spring progress 0.7 -> 1
+            tl.from(bval, { opacity: 0, duration: SPRING * 0.55, ease: "none" }, at + SPRING * 0.45);
+          });
+          delay += 24;
+        }
+
+        // ---------- DONUT ----------
+        if (c.donut && c.donut.length) {
+          var dd = delay;
+          var dp = panel(colB, 340, "Distribution", 12);
+          var row2 = HF.el("div", "drow");
+          dp.appendChild(row2);
+          enter(dp, F(dd));
+
+          var total = c.donut.reduce(function (a, x) { return a + x.value; }, 0) || 1;
+          var R = HF.pick(100, clamp(64, (SHARE - dp.offsetHeight - 60) / 2, 108));
+          var SW = HF.pick(26, Math.round(R * 0.26));
+          var DS = R * 2 + 60, CX = DS / 2;                  // svg box + centre
+          var CIRC = 2 * Math.PI * R, cum = 0;
+          var svg = sv("svg", { width: DS, height: DS, viewBox: "0 0 " + DS + " " + DS });
+          svg.appendChild(sv("circle", { cx: CX, cy: CX, r: R, fill: "none",
+            stroke: HF.rgba(C.text, 0.06), "stroke-width": SW }));
+          var legend = HF.el("div", "dlegend");
+
+          c.donut.forEach(function (seg, i) {
+            var startFrac = cum / total, segFrac = seg.value / total;
+            cum += seg.value;
+            var tone = seg.color || palette[i % palette.length];
+            var arc = sv("circle", {
+              cx: CX, cy: CX, r: R, fill: "none", stroke: tone, "stroke-width": SW,
+              "stroke-dasharray": "0 " + (CIRC * 2),
+              transform: "rotate(" + (-90 + startFrac * 360) + " " + CX + " " + CX + ")"
+            });
+            svg.appendChild(arc);
+            var pr = { p: 0 };
+            tl.to(pr, { p: 1, duration: F(14), ease: "none", onUpdate: function () {
+              arc.setAttribute("stroke-dasharray", (segFrac * CIRC * pr.p) + " " + (CIRC * 2));
+            } }, F(dd + 6 + i * 16));
+
+            var item = HF.el("div", "dleg");
+            item.appendChild(HF.el("div", "dswatch", { background: tone }));
+            item.appendChild(HF.el("span", "dlabel", { fontFamily: HF.font, color: C.text }, seg.label));
+            item.appendChild(HF.el("span", "dvalue", { fontFamily: HF.font, color: C.mist },
+              HF.fmt(seg.value, 0, true)));
+            legend.appendChild(item);
+            tl.from(item, { opacity: 0, duration: F(12), ease: "none" }, F(dd + 16 + i * 8));
+          });
+
+          var tot = sv("text", { x: CX, y: CX - 6, "text-anchor": "middle", fill: C.text,
+            "font-size": HF.pick(38, 32), "font-weight": 800, "font-family": HF.font });
+          tot.textContent = HF.fmt(total, 0, true);
+          svg.appendChild(tot);
+          var totL = sv("text", { x: CX, y: CX + 28, "text-anchor": "middle", fill: C.mist,
+            "font-size": HF.pick(28, 24), "font-family": HF.font });
+          totL.textContent = "total";
+          svg.appendChild(totL);
+
+          row2.appendChild(svg);
+          row2.appendChild(legend);
+          delay += 24;
+        }
+
+        // ---------- LINE ----------
+        if (c.line && c.line.values && c.line.values.length) {
+          var dl = delay;
+          var lp = panel(colB, 320, "Trend", 8);
+          enter(lp, F(dl));
+
+          var W = INNER, padX = 10, padY = 20;
+          var H = HF.pick(220, clamp(150, SHARE - lp.offsetHeight - 36, 400));
+          var vals = c.line.values;
+          var mx = Math.max.apply(null, vals), mn = Math.min.apply(null, vals);
+          var innerW = W - padX * 2, innerH = H - padY * 2;
+          var span = Math.max(1, vals.length - 1);
+          var pts = vals.map(function (v, i) {
+            return { x: padX + (i / span) * innerW,
+                     y: padY + innerH - ((v - mn) / ((mx - mn) || 1)) * innerH };
+          });
+          var lineD = pts.map(function (p, i) {
+            return (i === 0 ? "M " : "L ") + p.x + " " + p.y;
+          }).join(" ");
+          var areaD = lineD + " L " + pts[pts.length - 1].x + " " + H + " L " + pts[0].x + " " + H + " Z";
+
+          var svg2 = sv("svg", { width: W, height: H + 36, viewBox: "0 0 " + W + " " + (H + 36) });
+          var defs = document.createElementNS(NS, "defs");
+          var grad = sv("linearGradient", { id: "lf", x1: 0, y1: 0, x2: 0, y2: 1 });
+          grad.appendChild(sv("stop", { offset: "0%", "stop-color": C.accent2, "stop-opacity": 0.4 }));
+          grad.appendChild(sv("stop", { offset: "100%", "stop-color": C.accent2, "stop-opacity": 0 }));
+          defs.appendChild(grad);
+          var clip = sv("clipPath", { id: "lr" });
+          var rect = sv("rect", { x: 0, y: 0, width: padX, height: H + 36 });
+          clip.appendChild(rect);
+          defs.appendChild(clip);
+          svg2.appendChild(defs);
+
+          var g = sv("g", { "clip-path": "url(#lr)" });
+          g.appendChild(sv("path", { d: areaD, fill: "url(#lf)" }));
+          g.appendChild(sv("path", { d: lineD, fill: "none", stroke: C.accent2,
+            "stroke-width": 5, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+          svg2.appendChild(g);
+
+          // sweep = interpolate(frame, [dl+6, dl+60]) -> linear over 54 frames
+          tl.to(rect, { attr: { width: padX + innerW }, duration: F(54), ease: "none" }, F(dl + 6));
+
+          pts.forEach(function (p, i) {
+            var dot = sv("circle", { cx: p.x, cy: p.y, r: 0, fill: C.text,
+              stroke: C.accent2, "stroke-width": 3 });
+            svg2.appendChild(dot);
+            var at = F(dl + 6) + ((p.x - padX) / innerW) * F(54);
+            tl.fromTo(dot, { attr: { r: 0 } }, { attr: { r: 6 }, duration: 0.12, ease: "power2.out" }, at);
+          });
+
+          var last = (c.line.labels || []).length - 1;
+          (c.line.labels || []).forEach(function (l, i) {
+            if (i % 2 !== 0 || !pts[i]) return;
+            // end labels anchor inward so they can't clip on the svg edge
+            var t = sv("text", {
+              x: pts[i].x, y: H + 30, fill: C.mist, "font-size": HF.pick(28, 24),
+              "font-family": HF.font, opacity: 0.7,
+              "text-anchor": i === 0 ? "start" : (i === last ? "end" : "middle")
+            });
+            t.textContent = l;
+            svg2.appendChild(t);
+          });
+
+          lp.appendChild(svg2);
+          delay += 16;
+        }
+
+        if (V) {
+          /* Centre the stack in the safe box like the TSX did, but never let it run
+             into the burned-in caption band / bottom-left PiP while it still fits
+             above. Tall 4-panel stacks pin to the top safe margin. */
+          var h = colA.offsetHeight;
+          var top = box.y + (HF.height - box.y - HF.SAFE.bottom - h) / 2;
+          colA.style.top = Math.max(box.y, Math.min(top, BOTTOM - h)) + "px";
+        } else if (!colB.children.length) {
+          // Nothing but a KPI: don't leave the right two-thirds of the frame bare.
+          colA.style.width = box.w + "px";
+        }
+
+        tl.set({}, {}, HF.dur);
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,519 @@
+{
+ "title": "Nvidia CEO Gone and Back Short",
+ "fps": 30,
+ "tail": 0.78,
+ "number_words": [
+  [
+   "thirty-three",
+   "33"
+  ],
+  [
+   "eleven",
+   "11"
+  ],
+  [
+   "twelfth",
+   "12th"
+  ],
+  [
+   "four percent",
+   "4"
+  ],
+  [
+   "thirty percent",
+   "30"
+  ],
+  [
+   "three hundred fifty",
+   "350"
+  ]
+ ],
+ "cuts": {
+  "hook": null,
+  "who": "jensen huang",
+  "chips": "and it makes",
+  "resign": "on november",
+  "oust": "cnbc reported",
+  "mistakes": "he said himself",
+  "drop": "the stock dropped",
+  "back": "then 11",
+  "jump": "and the stock jumped",
+  "oneguy": "thats one",
+  "you": "i think",
+  "agents": "so i build",
+  "proof": "over 350",
+  "ask": "so if you"
+ },
+ "anchors": {
+  "hk_ceo": "ceo",
+  "hk_gone": "gone",
+  "hk_back": [
+   "and back",
+   1
+  ],
+  "hk_11": [
+   "in 11",
+   1
+  ],
+  "hk_days": [
+   "back in 11 days",
+   3
+  ],
+  "wh_jensen": "jensen",
+  "wh_huang": "huang",
+  "wh_ran": "ran",
+  "wh_33": "33",
+  "wh_years": "years",
+  "ch_makes": "makes",
+  "ch_chips": "chips",
+  "ch_behind": "behind",
+  "ch_all": "all of",
+  "ch_ai": "ai",
+  "ch_util": "utilize",
+  "ch_every": "every day",
+  "rs_nov": "november",
+  "rs_12": "12th",
+  "rs_nvidia": "nvidia said",
+  "rs_said": [
+   "nvidia said",
+   1
+  ],
+  "rs_resigned": "resigned",
+  "ou_cnbc": "cnbc",
+  "ou_rep": "reported",
+  "ou_board": [
+   "the board had",
+   1
+  ],
+  "ou_decided": "decided",
+  "ou_oust": "oust",
+  "ou_him": [
+   "oust him",
+   1
+  ],
+  "ms_he": "he said himself",
+  "ms_himself": "himself",
+  "ms_made": "made",
+  "ms_serious": "serious",
+  "ms_mistakes": "mistakes",
+  "ms_in": "in his",
+  "ms_his": "his",
+  "ms_personal": "personal",
+  "ms_life": "life",
+  "dr_stock": [
+   "the stock dropped",
+   1
+  ],
+  "dr_dropped": "dropped",
+  "dr_over": "over 4",
+  "dr_4": "4",
+  "dr_that": "that day",
+  "dr_day": [
+   "that day",
+   1
+  ],
+  "bk_then": "then",
+  "bk_11": [
+   "then 11",
+   1
+  ],
+  "bk_later": "later",
+  "bk_board": [
+   "the board voted",
+   1
+  ],
+  "bk_voted": "voted",
+  "bk_bring": "bring",
+  "bk_back": [
+   "him back",
+   1
+  ],
+  "bk_it": "it was",
+  "bk_unan": "unanimous",
+  "jp_stock": [
+   "the stock jumped",
+   1
+  ],
+  "jp_jumped": "jumped",
+  "jp_more": "more than",
+  "jp_30": "30",
+  "jp_one": [
+   "in one day",
+   1
+  ],
+  "jp_day": [
+   "one day",
+   1
+  ],
+  "og_thats": "thats",
+  "og_biggest": "biggest",
+  "og_comp": "companies",
+  "og_earth": "earth",
+  "og_swings": "swings",
+  "og_one": "one guy",
+  "og_guy": "guy",
+  "yu_think": [
+   "i think",
+   1
+  ],
+  "yu_bunch": [
+   "whole bunch",
+   1
+  ],
+  "yu_you": [
+   "of you",
+   1
+  ],
+  "yu_biz": "business",
+  "yu_same": "same",
+  "yu_way": [
+   "same way",
+   1
+  ],
+  "yu_right": "right",
+  "ag_build": "build",
+  "ag_agents": "agents",
+  "ag_run": [
+   "to run the",
+   1
+  ],
+  "ag_stuff": "stuff",
+  "ag_used": "used",
+  "ag_by": "by hand",
+  "ag_hand": "hand",
+  "pf_over": "over 350",
+  "pf_350": "350",
+  "pf_people": "people",
+  "pf_rem": "reminders",
+  "pf_every": "every week",
+  "pf_dont": "dont touch",
+  "pf_touch": [
+   "dont touch",
+   1
+  ],
+  "ak_if": "if you",
+  "ak_dis": "disappeared",
+  "ak_11": [
+   "for 11",
+   1
+  ],
+  "ak_what": "what",
+  "ak_breaks": "breaks",
+  "ak_first": "first",
+  "ak_comment": "comment",
+  "ak_below": "below",
+  "ak_follow": "follow",
+  "ak_more": [
+   "for more",
+   1
+  ]
+ },
+ "scene_swipe": {
+  "name": "swipe",
+  "gain": 0.3,
+  "lead": 0.06
+ },
+ "sfx": [
+  [
+   0.02,
+   "impact",
+   0.45
+  ],
+  [
+   "hk_gone",
+   "impact",
+   0.55
+  ],
+  [
+   "hk_back",
+   "success",
+   0.4
+  ],
+  [
+   "hk_11",
+   "impact",
+   0.5
+  ],
+  [
+   "wh_jensen",
+   "click",
+   0.4
+  ],
+  [
+   "wh_33",
+   "air",
+   0.35
+  ],
+  [
+   "wh_years",
+   "impact",
+   0.5
+  ],
+  [
+   "ch_chips",
+   "impact",
+   0.5
+  ],
+  [
+   "ch_all",
+   "click",
+   0.4
+  ],
+  [
+   "ch_all+.1",
+   "click",
+   0.4
+  ],
+  [
+   "ch_all+.2",
+   "click",
+   0.4
+  ],
+  [
+   "ch_all+.3",
+   "click",
+   0.4
+  ],
+  [
+   "ch_every",
+   "success",
+   0.35
+  ],
+  [
+   "rs_nov",
+   "click",
+   0.45
+  ],
+  [
+   "rs_resigned",
+   "impact",
+   0.55
+  ],
+  [
+   "ou_cnbc",
+   "click",
+   0.45
+  ],
+  [
+   "ou_board",
+   "impact",
+   0.45
+  ],
+  [
+   "ou_decided",
+   "click",
+   0.4
+  ],
+  [
+   "ou_oust",
+   "impact",
+   0.55
+  ],
+  [
+   "ms_himself",
+   "click",
+   0.4
+  ],
+  [
+   "ms_made",
+   "click",
+   0.35
+  ],
+  [
+   "ms_serious",
+   "impact",
+   0.45
+  ],
+  [
+   "ms_personal",
+   "click",
+   0.35
+  ],
+  [
+   "ms_life",
+   "click",
+   0.35
+  ],
+  [
+   "dr_dropped",
+   "air",
+   0.45
+  ],
+  [
+   "dr_4",
+   "impact",
+   0.55
+  ],
+  [
+   "dr_that",
+   "click",
+   0.4
+  ],
+  [
+   "bk_11",
+   "air",
+   0.35
+  ],
+  [
+   "bk_later",
+   "click",
+   0.4
+  ],
+  [
+   "bk_voted",
+   "click",
+   0.45
+  ],
+  [
+   "bk_back",
+   "success",
+   0.4
+  ],
+  [
+   "bk_unan",
+   "impact",
+   0.5
+  ],
+  [
+   "jp_jumped",
+   "air",
+   0.45
+  ],
+  [
+   "jp_30",
+   "impact",
+   0.55
+  ],
+  [
+   "jp_30+.14",
+   "success",
+   0.4
+  ],
+  [
+   "jp_one",
+   "click",
+   0.4
+  ],
+  [
+   "og_biggest",
+   "impact",
+   0.45
+  ],
+  [
+   "og_swings",
+   "air",
+   0.5
+  ],
+  [
+   "og_swings+.3",
+   "air",
+   0.4
+  ],
+  [
+   "og_one",
+   "impact",
+   0.55
+  ],
+  [
+   "yu_you",
+   "click",
+   0.4
+  ],
+  [
+   "yu_biz",
+   "click",
+   0.4
+  ],
+  [
+   "yu_same",
+   "click",
+   0.4
+  ],
+  [
+   "yu_right",
+   "impact",
+   0.45
+  ],
+  [
+   "ag_build",
+   "click",
+   0.4
+  ],
+  [
+   "ag_agents",
+   "success",
+   0.4
+  ],
+  [
+   "ag_agents+.12",
+   "click",
+   0.4
+  ],
+  [
+   "ag_agents+.24",
+   "click",
+   0.4
+  ],
+  [
+   "ag_hand",
+   "impact",
+   0.45
+  ],
+  [
+   "pf_350",
+   "air",
+   0.35
+  ],
+  [
+   "pf_people",
+   "impact",
+   0.5
+  ],
+  [
+   "pf_rem",
+   "click",
+   0.4
+  ],
+  [
+   "pf_every",
+   "click",
+   0.4
+  ],
+  [
+   "pf_touch",
+   "impact",
+   0.5
+  ],
+  [
+   "ak_dis",
+   "impact",
+   0.45
+  ],
+  [
+   "ak_what",
+   "impact",
+   0.5
+  ],
+  [
+   "ak_first",
+   "click",
+   0.45
+  ],
+  [
+   "ak_comment",
+   "success",
+   0.4
+  ],
+  [
+   "ak_follow",
+   "impact",
+   0.45
+  ]
+ ],
+ "music": {
+  "file": "music-bed.m4a",
+  "level_db": -19
+ },
+ "lufs": -16.0,
+ "max_motion_gap": 4.0
+}

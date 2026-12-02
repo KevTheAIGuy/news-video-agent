@@ -1,0 +1,341 @@
+<!doctype html>
+<!-- cursor-demo — a cursor glides in, types into a field, clicks the button, then (optional)
+     real screenshots crossfade in.
+     content: { title, fieldLabel, typedText, buttonLabel, screenshots?:[basename], headlines?:[] }
+     1:1 port of remotion/src/templates/CursorDemo.tsx. Frame numbers below are the TSX's
+     @30fps; everything is derived from HF.dur/HF.fps exactly as the TSX derived it from
+     durationInFrames. With screenshots: [] it stays on the demo for the whole scene and
+     ends settled on the clicked button.
+
+     One card, two anchor sets. Vertical stacks title over card down a tall frame.
+     Landscape has half the height and twice the width, so it turns the same parts into
+     two columns: copy on the left, the interactive card on the right, and the screenshot
+     phase repeats that split (headline left, shot right) which also keeps every shot,
+     whatever its aspect, clear of the bottom-left PiP. Type comes down ~0.85x.
+
+     SFX timing (the TSX derives the click, there is no *At content key):
+       demoEnd = screenshots.length ? clamp(round(dur*fps*0.52), 90, 160) : dur*fps
+       CLICK lands at (demoEnd - 26) / fps seconds
+       -> no screenshots: dur - 0.867s   |   7s + 2 screenshots @30fps: 2.767s -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      #root { position: relative; overflow: hidden; }
+      #glow { position: absolute; inset: 0; }
+      #demo { position: absolute; inset: 0; }
+
+      /* AbsoluteFill { paddingTop: 210, alignItems: "center" } */
+      #titlewrap {
+        position: absolute; inset: 0; box-sizing: border-box;
+        display: flex; flex-direction: column; align-items: center; padding-top: 210px;
+      }
+      #title { font-weight: 800; text-align: center; max-width: 940px; }
+
+      #card {
+        position: absolute; left: 60px; top: 560px; width: 960px;
+        box-sizing: border-box; padding: 40px; border-radius: 28px;
+      }
+      #fieldLabel { margin-bottom: 20px; opacity: 0.7; }
+      #input {
+        height: 88px; border-radius: 14px; display: flex; align-items: center;
+        padding: 0 28px; border-style: solid; border-width: 2px;
+      }
+      #typed { white-space: pre; }
+      #caret { opacity: 0; }
+      #button {
+        height: 80px; border-radius: 14px; margin-top: 24px;
+        display: flex; align-items: center; justify-content: center;
+      }
+      #button span { font-weight: 700; }
+
+      #ripple {
+        position: absolute; width: 20px; height: 20px;
+        margin-left: -10px; margin-top: -10px; border-radius: 50%;
+        border-style: solid; border-width: 3px; opacity: 0;
+      }
+
+      .cursor { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+      .cursor i { position: absolute; left: 0; top: 0; border-radius: 50%; display: block; }
+      /* halo + dot colors come from C.text in JS */
+      .cursor .halo { width: 18px; height: 18px; margin-left: -9px; margin-top: -9px; }
+      .cursor .dot {
+        width: 14px; height: 14px; margin-left: -7px; margin-top: -7px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+      }
+
+      /* Screenshot layer. Screenshots are project assets of unknown aspect, so the frame
+         is a box and object-fit does the rest. The box is set in JS per ratio: vertical
+         gets a wide band clear of the caption strip and the PiP; landscape gets the right
+         column, which clears the bottom-left PiP by x alone at any image height. */
+      .shot {
+        position: absolute; inset: 0; box-sizing: border-box;
+        display: flex; align-items: center; justify-content: center; opacity: 0;
+      }
+      .shot .headline { font-weight: 700; }
+      .shot img {
+        max-width: 100%; max-height: 100%; object-fit: contain;
+        border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+      }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="glow"></div>
+      <div id="demo">
+        <div id="titlewrap"><div id="title"></div></div>
+        <div id="card">
+          <div id="fieldLabel"></div>
+          <div id="input"><span id="typed"></span><span id="caret">|</span></div>
+          <div id="button"><span></span></div>
+        </div>
+        <div id="ripple"></div>
+        <div class="cursor" id="trail"><i class="halo"></i><i class="dot"></i></div>
+        <div class="cursor" id="cursor"><i class="halo"></i><i class="dot"></i></div>
+      </div>
+      <div id="shots"></div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C, font = HF.font;
+        var c = Object.assign(
+          {
+            title: "Create it in seconds",
+            fieldLabel: "Type here",
+            typedText: "Fix onboarding bug",
+            buttonLabel: "Create",
+            screenshots: [],
+            headlines: []
+          },
+          HF.content
+        );
+
+        var FPS = HF.fps || 30;
+        var N = Math.round(HF.dur * FPS);
+        var S = function (f) { return f / FPS; };            // frames -> seconds
+        var shots = c.screenshots || [];
+        var heads = c.headlines || [];
+
+        // Two phases: interactive demo, then screenshot reveal (TSX line 49).
+        var demoEnd = shots.length
+          ? Math.min(Math.max(Math.round(N * 0.52), 90), 160)
+          : N;
+        // ponytail: the TSX can clamp demoEnd past the end on very short scenes; keep at
+        // least 20 frames of reveal so `each` never goes negative.
+        if (shots.length) demoEnd = Math.min(demoEnd, Math.max(30, N - 20));
+
+        var typeStart = 40;
+        var typeEnd = Math.max(typeStart + 18, demoEnd - 36);
+        var clickAt = demoEnd - 26;
+        var m2Delay = Math.round(demoEnd * 0.62);
+
+        document.getElementById("root").style.background = C.dark_bg;
+        document.getElementById("glow").style.backgroundImage =
+          "radial-gradient(circle at 50% 32%, " + HF.rgba(C.accent, 0.22) + ", transparent 55%)";
+
+        /* Vertical: title centred near the top, card below it down the frame.
+           Landscape: the same two parts become columns. The title column is pinned to the
+           left inside the safe zone and centred against the card, and it stops well short
+           of the bottom-left PiP (its text lands around y 430-560, PiP starts at 610). */
+        var SZ = HF.SAFE;   // S(f) is already the frames->seconds helper
+        Object.assign(document.getElementById("titlewrap").style, {
+          paddingTop: HF.px(210, 0),
+          left: HF.px(0, SZ.side), right: HF.pick("0px", "auto"),
+          top: HF.px(0, SZ.top), bottom: HF.px(0, SZ.bottom),
+          width: HF.pick("auto", "720px"),
+          alignItems: HF.pick("center", "flex-start"),
+          justifyContent: HF.pick("flex-start", "center")
+        });
+
+        var title = document.getElementById("title");
+        Object.assign(title.style, {
+          fontFamily: font,
+          fontSize: HF.px(56, 48),          // 0.86x; landscape headline floor is 44
+          color: C.text,
+          maxWidth: HF.px(940, 720),
+          textAlign: HF.pick("center", "left")
+        });
+        title.textContent = c.title;
+
+        /* The card keeps its vertical anchor and moves to the right column in landscape,
+           where 872+952 lands its right edge on the safe margin (1824) and its x alone
+           puts it out of the PiP zone. It loses ~40px of height too, and the
+           720px copy column beside it is what stops a title orphaning its last word. */
+        var card = document.getElementById("card");
+        Object.assign(card.style, {
+          background: HF.rgba(C.text, 0.04),
+          border: "1px solid " + HF.rgba(C.text, 0.1),
+          left: HF.px(60, 872), top: HF.px(560, 376),
+          width: HF.px(960, 952), padding: HF.px(40, 36)
+        });
+
+        var fieldLabel = document.getElementById("fieldLabel");
+        Object.assign(fieldLabel.style,
+          { fontFamily: font, fontSize: HF.px(30, 26), color: C.mist });
+        fieldLabel.textContent = c.fieldLabel;
+
+        var input = document.getElementById("input");
+        Object.assign(input.style, {
+          background: HF.rgba(C.text, 0.06), borderColor: HF.rgba(C.text, 0.14),
+          height: HF.px(88, 76)
+        });
+        var typed = document.getElementById("typed");
+        var caret = document.getElementById("caret");
+        var fieldPx = HF.px(38, 34);
+        Object.assign(typed.style, { fontFamily: font, fontSize: fieldPx });
+        Object.assign(caret.style, { fontFamily: font, fontSize: fieldPx, color: C.text });
+
+        var button = document.getElementById("button");
+        button.style.background = C.accent;
+        button.style.height = HF.px(80, 70);
+        var btnLabel = button.firstElementChild;
+        Object.assign(btnLabel.style, { fontFamily: font, fontSize: fieldPx, color: C.text });
+        btnLabel.textContent = c.buttonLabel;
+
+        var ripple = document.getElementById("ripple");
+        ripple.style.borderColor = C.accent;
+
+        // ---- cursor path -------------------------------------------------------------
+        // The TSX hardcodes inputClick {250,792} / btnClick {540,968}; those land BELOW the
+        // real input and button boxes, so the click points are measured off the laid-out
+        // elements instead (btnClick.x 540 already matches the measured button centre).
+        var cardX = card.offsetLeft, cardY = card.offsetTop;
+        var inputClick = {
+          x: cardX + input.offsetLeft + 150,
+          y: cardY + input.offsetTop + input.offsetHeight / 2
+        };
+        var btnClick = {
+          x: cardX + button.offsetLeft + button.offsetWidth / 2,
+          y: cardY + button.offsetTop + button.offsetHeight / 2
+        };
+        // Cursor enters from below-right of the card in either frame.
+        var start = { x: HF.pick(920, 1780), y: HF.pick(1180, 860) };
+
+        Object.assign(ripple.style, { left: btnClick.x + "px", top: btnClick.y + "px" });
+
+        var cursor = document.getElementById("cursor");
+        var trail = document.getElementById("trail");
+        gsap.set(".cursor .dot", { backgroundColor: C.text });
+        gsap.set(".cursor .halo", { backgroundColor: HF.rgba(C.text, 0.35) });
+        gsap.set([cursor, trail], { x: start.x, y: start.y });
+
+        var demo = document.getElementById("demo");
+
+        // ---- timeline ----------------------------------------------------------------
+        var tl = gsap.timeline({ paused: true });
+
+        // springPop(damping 15, stiffness 120, mass 0.8) => zeta ~0.77: ~2.4% overshoot,
+        // settled in ~0.7s. back.out(0.4) over 0.7s is the GSAP equivalent.
+        var POP = { duration: 0.7, ease: "back.out(0.4)" };
+        [[cursor, 0], [trail, S(3)]].forEach(function (p) {
+          var el = p[0], lag = p[1];
+          tl.to(el, { x: inputClick.x, y: inputClick.y, duration: POP.duration, ease: POP.ease },
+                S(6) + lag);
+          tl.to(el, { x: btnClick.x, y: btnClick.y, duration: POP.duration, ease: POP.ease },
+                S(m2Delay) + lag);
+        });
+
+        // typing + caret blink (frame % 16 < 8, exactly as the TSX)
+        var full = String(c.typedText || "");
+        var pr = { n: 0, f: typeStart };
+        function write() {
+          var n = Math.round(pr.n);
+          var shown = full.slice(0, n);
+          typed.textContent = shown || c.fieldLabel || "";
+          typed.style.color = shown ? C.text : HF.rgba(C.text, 0.4);
+          input.style.borderColor = n > 0 ? C.accent : HF.rgba(C.text, 0.14);
+          caret.style.opacity =
+            (n > 0 && n < full.length && Math.floor(pr.f) % 16 < 8) ? 1 : 0;
+        }
+        write();
+        tl.to(pr, {
+          n: full.length, f: typeEnd, ease: "none",
+          duration: S(typeEnd - typeStart), onUpdate: write
+        }, S(typeStart));
+
+        // click: 8-frame button press + expanding ripple over 22 frames
+        tl.set(button, { scale: 0.96 }, S(clickAt));
+        tl.set(button, { scale: 1 }, S(clickAt + 8));
+        tl.fromTo(ripple, { scale: 1, opacity: 1 },
+          { scale: 6, opacity: 0, duration: S(22), ease: "none", immediateRender: false },
+          S(clickAt));
+
+        // ---- phase B: screenshots ------------------------------------------------------
+        if (shots.length) {
+          var each = (N - demoEnd) / shots.length;
+          var host = document.getElementById("shots");
+          tl.to(demo, { opacity: 0, duration: S(16), ease: "none" }, S(demoEnd - 12));
+
+          /* The shot frame, per ratio. Vertical: a full-width band between y 460 and 1330,
+             which clears the caption strip (1340-1440) and the PiP (y>1450), with the
+             headline floating above it. Landscape: the demo's two columns again, a fixed
+             520px copy column and the shot in the remaining 1152px. Pinning the shot to the
+             right column is what makes an unknown aspect safe here: it clears the PiP on x
+             (672 > 410), so a tall screenshot cannot reach into that corner no matter what
+             shape the asset turns out to be, and 60/180 padding keeps it above y 900. */
+          var shotPad = HF.pick("460px 60px 590px",
+                                SZ.top + "px " + SZ.side + "px 180px");
+          var headCss = HF.pick(
+            { position: "absolute", top: "300px", left: "60px", right: "60px",
+              textAlign: "center", fontSize: "50px" },
+            { position: "relative", flex: "0 0 520px", textAlign: "left",
+              fontSize: "42px" });
+
+          shots.forEach(function (src, i) {
+            var sStart = demoEnd + i * each;
+            var wrap = HF.el("div", "shot");
+            Object.assign(wrap.style, {
+              flexDirection: HF.pick("column", "row"),
+              padding: shotPad, gap: HF.px(0, 56)
+            });
+            // The copy column is always built, headline or not: in landscape it is what
+            // reserves the left column, so a captionless shot still sits in the right one
+            // instead of drifting back over the PiP. It is invisible when empty.
+            wrap.appendChild(HF.el("div", "headline",
+              Object.assign({ fontFamily: font, color: C.text }, headCss), heads[i] || ""));
+            var img = document.createElement("img");
+            // width:auto + a max box: the browser keeps the asset's own aspect AND the
+            // element box hugs it, so the radius and drop shadow trace the picture instead
+            // of a slab around a portrait screenshot.
+            Object.assign(img.style, {
+              width: "auto", maxWidth: HF.px(960, 1152), maxHeight: "100%"
+            });
+            img.src = src;
+            wrap.appendChild(img);
+            host.appendChild(wrap);
+
+            tl.fromTo(wrap, { opacity: 0 },
+              { opacity: 1, duration: S(16), ease: "none", immediateRender: false },
+              S(sStart - 8));
+            // springIn(damping 200) is overdamped -> power2.out; scale 0.94 -> 1
+            tl.fromTo(img, { scale: 0.94 },
+              { scale: 1, duration: 0.8, ease: "power2.out", immediateRender: false },
+              S(sStart));
+            if (i < shots.length - 1) {
+              tl.to(wrap, { opacity: 0, duration: S(16), ease: "none" }, S(sStart + each - 8));
+            }
+          });
+        }
+
+        tl.set({}, {}, HF.dur);
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

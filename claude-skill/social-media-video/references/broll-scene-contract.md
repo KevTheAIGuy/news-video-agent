@@ -1,21 +1,21 @@
 # B-roll scene contract (FALLBACK engine — HTML/GSAP)
 
-> **The default b-roll engine is now Remotion — see `remotion-scene-contract.md`.** Use this
-> GSAP/Playwright path only as a fallback for a bespoke one-off scene that no Remotion
+> **The default b-roll engine is HyperFrames — see `hyperframes-scene-contract.md`.** Use this
+> GSAP/Playwright path only as a fallback for a bespoke one-off scene that no HyperFrames
 > template fits. The output mp4 plugs into `spec.brolls[]` identically (omit `engine` or set
 > `"engine":"gsap"`).
 
 Spawn ONE subagent per cutaway. Paste this whole contract into the prompt, then append
 the scene-specific block (output path, exact `dur`, the visual direction, the headline
-label). This is the exact contract used to author each GSAP-fallback cutaway.
+label).
 
 ---
 
 You are authoring ONE vertical (9:16) b-roll scene as a self-contained HTML+GSAP
 file, then capturing it to MP4. Follow this contract EXACTLY.
 
-OUTPUT HTML: `<ad_website>/projects/<slug>/broll/<scene>.html`
-CAPTURE: from working dir `<ad_website>` run (Bash tool):
+OUTPUT HTML: `<repo>/projects/<slug>/broll/<scene>.html`
+CAPTURE: from the repo root run (Bash tool):
 `python scripts/capture_scene.py projects/<slug>/broll/<scene>.html projects/<slug>/broll/<scene>.mp4 --dur <DUR>`
 `gsap.min.js` is ALREADY in that broll/ folder. Load it as `<script src="gsap.min.js"></script>` (relative path).
 
@@ -53,6 +53,12 @@ Premium, clean, high-contrast, cinematic. Large bold type. Smooth eases
 (power2/power3.out, back.out). Must read instantly at thumbnail size. A bold UPPERCASE
 headline label (per the scene direction) should be on-screen for most of the duration,
 pinned near the top (clear of the captions at the bottom).
+
+## End on a clean held frame
+Pad the timeline so the LAST frame is the settled final look (you already pad to DUR). If this
+cutaway is immediately followed by another, `make_final.py` holds this last frame and
+cross-dissolves the next scene in over it (so the full-screen avatar never flashes between
+back-to-back cutaways) — make sure that held final frame reads well on its own.
 
 ## After capturing
 Run ffprobe to confirm the mp4 exists and its duration matches DUR (~exact). If capture

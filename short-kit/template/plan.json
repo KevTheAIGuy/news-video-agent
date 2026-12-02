@@ -1,0 +1,43 @@
+{
+ "title": "Example Short",
+ "fps": 30,
+ "tail": 0.78,
+ "number_words": [],
+ "presenter": {"band_y": [380, 1540]},
+ "motion_prompt": "",
+ "cuts": {
+  "hook": null,
+  "proof": "the new release",
+  "ask": "so what would"
+ },
+ "anchors": {
+  "hk_five": "five",
+  "hk_week": ["every week", 1],
+  "hk_changed": "changed",
+  "pf_run": "runs",
+  "pf_away": "away",
+  "pf_announce": "announcement",
+  "pf_every": "every app",
+  "pf_already": "already",
+  "ak_hand": "hand",
+  "ak_comment": "comment",
+  "ak_below": "below",
+  "ak_follow": "follow"
+ },
+ "scene_swipe": {"name": "swipe", "gain": 0.30, "lead": 0.06},
+ "sfx": [
+  [0.02, "impact", 0.45],
+  ["hk_five", "impact", 0.55],
+  ["hk_week", "click", 0.4],
+  ["pf_run", "click", 0.4],
+  ["pf_away", "click", 0.4],
+  ["pf_every", "click", 0.4],
+  ["pf_announce", "success", 0.35],
+  ["ak_hand", "impact", 0.5],
+  ["ak_comment", "success", 0.4],
+  ["ak_follow", "impact", 0.45]
+ ],
+ "music": {"file": "music-bed.m4a", "level_db": -19},
+ "lufs": -16.0,
+ "max_motion_gap": 4.0
+}

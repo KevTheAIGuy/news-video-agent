@@ -1,0 +1,181 @@
+<!doctype html>
+<!-- term-define — jargon decoder card: a term plus its plain-English definition.
+     content: { kicker?, term, definition, example? }
+     Entrances only; the last frame is the settled card.
+
+     Two anchor sets, one card. Vertical stacks left-aligned against the tall frame's
+     left margin. Landscape centres the same stack and lets it run wider, because the
+     left third of a 1920 frame is where the speaker PiP lives (x < 410) — a centred
+     1040px column starts at x=440 and clears it without a second layout. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      #root { position: relative; overflow: hidden; }
+      #glow { position: absolute; inset: 0; }
+      #wrap {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column;
+        justify-content: center;
+        box-sizing: border-box;
+      }
+      #kicker { font-weight: 700; letter-spacing: 5px; text-transform: uppercase; }
+      #termbox { display: inline-block; }
+      #term { font-weight: 800; line-height: 1.04; }
+      #rule { border-radius: 6px; }
+      #definition {
+        font-weight: 600; line-height: 1.3;
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+        overflow: hidden;
+      }
+      #example { position: relative; }
+      #exbar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+      #extext { font-style: italic; line-height: 1.32; }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="glow"></div>
+      <div id="wrap">
+        <div id="kicker"></div>
+        <div id="termbox">
+          <div id="term"></div>
+          <div id="rule"></div>
+        </div>
+        <div id="definition"></div>
+        <div id="example">
+          <div id="exbar"></div>
+          <div id="extext"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C, c = Object.assign(
+          {
+            kicker: "WHAT IT MEANS",
+            term: "Agentic",
+            definition: "Software that decides its own next step.",
+            example: ""
+          },
+          HF.content
+        );
+
+        document.getElementById("root").style.background = C.dark_bg;
+
+        // Column width. Landscape is wider AND its left edge lands right of the PiP
+        // exclusion (frame 1920, column 1040 -> x 440, pip_x_max 410).
+        var colW = HF.pick(900, 1080);
+        var centred = !HF.vertical;
+
+        var wrap = document.getElementById("wrap");
+        Object.assign(wrap.style, {
+          alignItems: centred ? "center" : "flex-start",
+          textAlign: centred ? "center" : "left",
+          // Bottom padding reserves the burned-caption band in both ratios.
+          padding: HF.pick("150px 90px 240px", "60px 96px 140px")
+        });
+
+        // Localised accent glow sitting behind the term (radial, never a full-screen ramp).
+        var glow = document.getElementById("glow");
+        var gx = HF.pick("30%", "50%"), gx2 = HF.pick("34%", "50%");
+        glow.style.backgroundImage = [
+          "radial-gradient(circle at " + gx + " 43%, " + HF.rgba(C.accent2, 0.20) + ", transparent 34%)",
+          "radial-gradient(circle at " + gx2 + " 45%, " + HF.rgba(C.accent, 0.30) + ", transparent 50%)"
+        ].join(", ");
+
+        var kicker = document.getElementById("kicker");
+        if (c.kicker) {
+          Object.assign(kicker.style, {
+            fontFamily: HF.font, fontSize: "32px", color: C.mist,
+            opacity: "0.7", marginBottom: HF.px(34, 42)
+          });
+          kicker.textContent = c.kicker;
+        } else {
+          kicker.style.display = "none";
+        }
+
+        document.getElementById("termbox").style.maxWidth = colW + "px";
+
+        var term = document.getElementById("term");
+        Object.assign(term.style, {
+          fontFamily: HF.font, fontSize: HF.px(96, 118), color: C.accent,
+          textShadow: "0 0 46px " + HF.rgba(C.accent, 0.45)
+        });
+        term.textContent = c.term;
+
+        var rule = document.getElementById("rule");
+        Object.assign(rule.style, {
+          height: HF.px(12, 14), background: C.accent, marginTop: HF.px(20, 24),
+          // The draw follows the alignment: out from the left edge, or out from the middle.
+          transformOrigin: centred ? "center center" : "left center"
+        });
+
+        var definition = document.getElementById("definition");
+        Object.assign(definition.style, {
+          fontFamily: HF.font, fontSize: "48px", color: C.text,
+          marginTop: HF.px(44, 56), maxWidth: colW + "px"
+        });
+        definition.textContent = c.definition;
+
+        var example = document.getElementById("example");
+        var exbar = document.getElementById("exbar");
+        var extext = document.getElementById("extext");
+        if (c.example) {
+          example.style.marginTop = HF.px(46, 58);
+          example.style.paddingLeft = "34px";
+          example.style.maxWidth = HF.px(860, 1000);
+          Object.assign(exbar.style, { width: "9px", background: C.accent, transformOrigin: "top center" });
+          Object.assign(extext.style, {
+            fontFamily: HF.font, fontSize: "36px", color: C.mist, opacity: "0.9"
+          });
+          extext.textContent = c.example;
+        } else {
+          example.style.display = "none";
+        }
+
+        var tl = gsap.timeline({ paused: true });
+
+        if (c.kicker) {
+          tl.fromTo(kicker, { y: -16, opacity: 0 },
+            { y: 0, opacity: 0.7, duration: 0.5, ease: "power2.out" }, 0.16);
+        }
+
+        // Term scales in from 0.92 with the blur clearing.
+        tl.fromTo(term, { scale: 0.92, opacity: 0, filter: "blur(18px)" },
+          { scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.8, ease: "expo.out" }, 0.46);
+        tl.fromTo(glow, { opacity: 0 }, { opacity: 1, duration: 0.95, ease: "power1.out" }, 0.46);
+
+        // Rule draws outward only AFTER the term has settled (0.46 + 0.8 + 0.17).
+        tl.fromTo(rule, { scaleX: 0 }, { scaleX: 1, duration: 0.58, ease: "power2.inOut" }, 1.43);
+
+        tl.fromTo(definition, { y: 32, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.68, ease: "power3.out" }, 1.86);
+
+        if (c.example) {
+          // Bar wipes down, then its text fades in last — resolves inside the final third.
+          tl.fromTo(exbar, { scaleY: 0 }, { scaleY: 1, duration: 0.52, ease: "power3.out" }, 2.9);
+          tl.fromTo(extext, { x: -14, opacity: 0 },
+            { x: 0, opacity: 0.9, duration: 0.7, ease: "sine.out" }, 3.32);
+        }
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

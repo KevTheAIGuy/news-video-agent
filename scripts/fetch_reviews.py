@@ -2,10 +2,11 @@
 """Fetch real Google reviews into the 'reviews' template content for a project.
 Uses the Apify Google Maps Reviews scraper (needs APIFY_API_TOKEN / APIFY_TOKEN).
 Usage: python scripts/fetch_reviews.py <slug> "<google-maps-url>" [--scene reviews] [--max 3] [--force]
-Writes projects/<slug>/remotion/<scene>.json. If that file already exists it is kept
+Writes projects/<slug>/scenes/<scene>.json. If that file already exists it is kept
 (a user-provided reviews JSON wins) unless --force.
 """
 import os, sys, json, argparse, urllib.request, urllib.error, ssl
+import _env; _env.load()  # auto-load repo-root .env if present
 
 SYS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def proj(p): return p if os.path.isabs(p) else os.path.join(SYS, "projects", p)
@@ -17,12 +18,11 @@ ap.add_argument("--force", action="store_true")
 a = ap.parse_args()
 
 PROJ = proj(a.slug)
-rdir = os.path.join(PROJ, "remotion"); os.makedirs(rdir, exist_ok=True)
+rdir = os.path.join(PROJ, "scenes"); os.makedirs(rdir, exist_ok=True)
 out = os.path.join(rdir, f"{a.scene}.json")
 if os.path.exists(out) and not a.force:
     print("KEEP (exists, user content wins):", out); sys.exit(0)
 
-import _env; _env.load()  # auto-load repo-root .env if present
 TOKEN = os.environ.get("APIFY_API_TOKEN") or os.environ.get("APIFY_TOKEN")
 if not TOKEN:
     sys.exit("APIFY_API_TOKEN / APIFY_TOKEN not set in environment.")

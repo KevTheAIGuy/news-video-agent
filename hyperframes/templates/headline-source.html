@@ -1,0 +1,301 @@
+<!doctype html>
+<!-- headline-source — news headline card: accent kicker pill, hero headline that rises
+     line by line, optional dek, an accent rule that draws, then the source strip stamps
+     in LAST. content: { kicker?, headline, dek?, source?, date? }
+     Entrances only; the last frame is the settled look.
+
+     One card, two anchor sets. Vertical stacks the source strip under the rule; landscape
+     puts it on the same row beside a rule that flex-grows to the frame edge, and lets the
+     headline run wider at fewer, slightly smaller lines. Everything else is shared. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      #root { position: relative; overflow: hidden; }
+      #glow { position: absolute; inset: 0; }
+      #ghost {
+        position: absolute; right: -22px; top: 64px;
+        font-weight: 900; line-height: 0.8; letter-spacing: -16px;
+        text-align: right; user-select: none;
+      }
+      /* Inset + the centring band are set in JS from HF.SAFE / HF.px, because both
+         differ per ratio and the band has to end above that ratio's PiP zone. */
+      #wrap {
+        position: absolute;
+        display: flex; flex-direction: column;
+        align-items: flex-start; justify-content: center;
+      }
+      #kicker {
+        font-weight: 700; letter-spacing: 4px; text-transform: uppercase;
+        padding: 13px 30px; border-radius: 999px; white-space: nowrap;
+      }
+      #headline { font-weight: 800; line-height: 1.09; text-align: left; }
+      #headline span { display: inline-block; }
+      #dek { line-height: 1.34; }
+      #footrow { display: flex; width: 100%; }
+      #rule { height: 5px; border-radius: 3px; transform-origin: 0 50%; }
+      #source {
+        display: flex; align-items: center; gap: 18px;
+        text-transform: uppercase; letter-spacing: 3px; font-weight: 700;
+      }
+      #dot { width: 8px; height: 8px; border-radius: 50%; }
+      #proof {
+        position: relative; width: 100%; height: 340px; margin-top: 24px;
+        border-radius: 26px; overflow: hidden; flex: 0 0 auto;
+      }
+      #browserbar {
+        height: 48px; display: flex; align-items: center; gap: 10px;
+        padding: 0 18px; letter-spacing: 2px; text-transform: uppercase; font-weight: 700;
+      }
+      .browserdot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
+      #host { margin-left: 8px; }
+      #proof-img { width: 100%; height: 292px; display: block; object-fit: cover; }
+      #proof-wash { position: absolute; left: 0; right: 0; top: 48px; bottom: 0; }
+      #proof-label {
+        position: absolute; right: 18px; bottom: 18px; padding: 10px 16px;
+        border-radius: 999px; letter-spacing: 2px; text-transform: uppercase; font-weight: 800;
+      }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="glow"></div>
+      <div id="ghost"></div>
+      <div id="wrap">
+        <div id="kicker"></div>
+        <div id="headline"></div>
+        <div id="dek"></div>
+        <div id="footrow">
+          <div id="rule"></div>
+          <div id="source">
+            <div id="src-name"></div>
+            <div id="dot"></div>
+            <div id="src-date"></div>
+          </div>
+        </div>
+        <div id="proof">
+          <div id="browserbar">
+            <span class="browserdot"></span><span class="browserdot"></span><span class="browserdot"></span>
+            <span id="host"></span>
+          </div>
+          <img id="proof-img" alt="Official source page" />
+          <div id="proof-wash"></div>
+          <div id="proof-label"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C, F = HF.font, S = HF.SAFE;
+        var c = Object.assign(
+          { kicker: "BREAKING", headline: "The headline goes here",
+            dek: "", source: "", date: "", image: "", imagePosition: "center 28%",
+            proofLabel: "", sourceHost: "", ghost: "" },
+          HF.content
+        );
+
+        document.getElementById("root").style.background = C.dark_bg;
+        // Localised radial glows only — a full-screen linear ramp bands under H.264.
+        document.getElementById("glow").style.backgroundImage =
+          "radial-gradient(circle at 18% 24%, " + HF.rgba(C.accent, 0.26) + ", transparent 52%)," +
+          "radial-gradient(circle at 88% 74%, " + HF.rgba(C.accent2, 0.10) + ", transparent 46%)";
+
+        var ghost = document.getElementById("ghost");
+        ghost.textContent = c.ghost || (c.image ? "SOURCE" : "PROOF");
+        Object.assign(ghost.style, {
+          fontFamily: F, fontSize: HF.px(250, 170), color: HF.rgba(C.text, 0.045)
+        });
+
+        /* The block is centred between the safe top and a floor that clears this ratio's
+           PiP / caption zone: 1420 in vertical (above the 1340-1440 caption band), 610 in
+           landscape (the PiP top, since landscape has no height to stack below it). */
+        var wrap = document.getElementById("wrap");
+        Object.assign(wrap.style, {
+          left: S.side + "px", right: S.side + "px", top: S.top + "px",
+          bottom: HF.px(c.image ? 450 : 500, 470)
+        });
+
+        var kicker = document.getElementById("kicker");
+        if (c.kicker) {
+          Object.assign(kicker.style,
+            { fontFamily: F, fontSize: "30px", color: C.text, background: C.accent,
+              marginBottom: HF.px(42, 52) });
+          kicker.textContent = c.kicker;
+        } else { kicker.style.display = "none"; }
+
+        var head = document.getElementById("headline");
+        head.style.fontFamily = F;
+        head.style.color = C.text;
+        // Landscape has horizontal room, so the headline runs wider and wraps less.
+        head.style.maxWidth = HF.pick("none", "1560px");
+
+        // One span per word so lines can be grouped and staggered after layout.
+        var words = String(c.headline).split(/\s+/).filter(Boolean);
+        words.forEach(function (w, i) {
+          head.appendChild(HF.el("span", null, null, w));
+          if (i < words.length - 1) head.appendChild(document.createTextNode(" "));
+        });
+        var spans = [].slice.call(head.getElementsByTagName("span"));
+
+        function groupLines() {
+          var lines = [], last = null;
+          spans.forEach(function (s) {
+            var top = s.offsetTop;
+            if (last === null || Math.abs(top - last) > 6) { lines.push([]); last = top; }
+            lines[lines.length - 1].push(s);
+          });
+          return lines;
+        }
+        /* ponytail: 3 fixed steps beat a measuring loop. Landscape type comes down ~0.9x
+           and targets 2 lines, because 1080px of height cannot spend 3 lines of hero type.
+           It buys the size back in measure: a 1560px column against vertical's 960, so the
+           headline still runs to the frame's shoulders. Floors: 72 > 56, 64 > 44. */
+        var steps = HF.pick([84, 78, 72], [76, 70, 64]);
+        var maxLines = HF.pick(3, 2);
+        var lines = [];
+        steps.some(function (px) {
+          head.style.fontSize = px + "px";
+          lines = groupLines();
+          return lines.length <= maxLines;
+        });
+
+        var dek = document.getElementById("dek");
+        if (c.dek) {
+          Object.assign(dek.style,
+            { fontFamily: F, fontSize: HF.px(40, 36), color: C.mist,
+              marginTop: HF.px(30, 40), maxWidth: HF.px(860, 1240) });
+          dek.textContent = c.dek;
+        } else { dek.style.display = "none"; }
+
+        /* Vertical stacks the strip under the rule. Landscape sits it beside the rule on
+           one row: the rule grows into the width instead of the strip eating height, and
+           it parks the strip on the right, far from the bottom-left PiP. */
+        var footrow = document.getElementById("footrow");
+        Object.assign(footrow.style, {
+          marginTop: HF.px(44, 60),
+          flexDirection: HF.pick("column", "row"),
+          alignItems: HF.pick("flex-start", "center"),
+          gap: HF.px(26, 40)
+        });
+
+        var rule = document.getElementById("rule");
+        rule.style.background = C.accent;
+        rule.style.width = HF.pick("100%", "auto");
+        rule.style.flex = HF.pick("0 0 auto", "1 1 auto");
+
+        var strip = document.getElementById("source");
+        var hasSource = !!(c.source || c.date);
+        if (hasSource) {
+          Object.assign(strip.style,
+            { fontFamily: F, fontSize: "30px", color: C.mist, flex: "0 0 auto" });
+          document.getElementById("src-name").textContent = c.source || "";
+          document.getElementById("src-date").textContent = c.date || "";
+          var dot = document.getElementById("dot");
+          dot.style.background = C.accent2;
+          if (!c.source || !c.date) dot.style.display = "none";
+        } else { strip.style.display = "none"; }
+
+        var proof = document.getElementById("proof");
+        if (c.image) {
+          Object.assign(proof.style, {
+            background: C.card,
+            border: "2px solid " + HF.rgba(C.mist, 0.18),
+            boxShadow: "0 24px 70px " + HF.rgba(C.dark_bg, 0.7)
+          });
+          var browserbar = document.getElementById("browserbar");
+          Object.assign(browserbar.style, {
+            fontFamily: F, fontSize: "28px", color: C.mist,
+            background: HF.rgba(C.card, 0.96)
+          });
+          [].slice.call(document.querySelectorAll(".browserdot")).forEach(function (dot, i) {
+            dot.style.background = i === 0 ? C.accent : HF.rgba(C.mist, 0.36);
+          });
+          document.getElementById("host").textContent = c.sourceHost || c.source || "OFFICIAL SOURCE";
+          var proofImg = document.getElementById("proof-img");
+          proofImg.src = c.image;
+          proofImg.style.objectPosition = c.imagePosition;
+          proofImg.style.filter = "saturate(.55) contrast(1.08) brightness(.72)";
+          document.getElementById("proof-wash").style.background =
+            "linear-gradient(180deg, " + HF.rgba(C.dark_bg, 0.02) + ", " + HF.rgba(C.dark_bg, 0.46) + ")";
+          var pl = document.getElementById("proof-label");
+          pl.textContent = c.proofLabel || "OPENED SOURCE";
+          Object.assign(pl.style, {
+            fontFamily: F, fontSize: "28px", color: C.dark_bg, background: C.accent
+          });
+          // An explicit source region must fit in full, never cover-crop its text.
+          if (c.imageViewBox) {
+            var ns = "http://www.w3.org/2000/svg";
+            var viewport = document.createElementNS(ns, "svg");
+            viewport.setAttribute("viewBox", c.imageViewBox.join(" "));
+            viewport.setAttribute("preserveAspectRatio", "xMidYMid meet");
+            Object.assign(viewport.style, {width:"100%", height:c.imageHeight + "px", display:"block", overflow:"hidden", background:"white"});
+            var plate = document.createElementNS(ns, "image");
+            plate.setAttribute("href", c.image);
+            plate.setAttribute("width", c.imageSize[0]);
+            plate.setAttribute("height", c.imageSize[1]);
+            viewport.appendChild(plate);
+            proofImg.replaceWith(viewport);
+            proof.style.height = (48 + c.imageHeight) + "px";
+            document.getElementById("proof-wash").style.display = "none";
+            pl.style.display = "none";
+          }
+        } else { proof.style.display = "none"; }
+
+        var tl = gsap.timeline({ paused: true });
+        var t = 0.16;
+
+        tl.from(ghost, { x: 60, opacity: 0, duration: 1.1, ease: "power1.out" }, 0.12);
+        tl.to(ghost, { x: -20, duration: Math.max(1, HF.dur - 0.3), ease: "none" }, 0.3);
+
+        if (c.image) {
+          tl.from(proof, { x: 70, rotation: 1.2, opacity: 0, duration: 0.9, ease: "expo.out" }, 0.44);
+        }
+
+        if (c.kicker) {
+          tl.from(kicker, { scale: 0.6, opacity: 0, duration: 0.5, ease: "back.out(2)" }, t);
+        }
+
+        // Headline rises line by line, word-block per line.
+        var lineStart = t + 0.36;
+        lines.forEach(function (ln, i) {
+          tl.from(ln, { y: 48, opacity: 0, duration: 0.72, ease: "power4.out" },
+            lineStart + i * 0.15);
+        });
+        var headEnd = lineStart + (lines.length - 1) * 0.15 + 0.72;
+
+        var cur = headEnd + 0.14;
+        if (c.dek) {
+          tl.fromTo(dek, { y: 22, opacity: 0 },
+            { y: 0, opacity: 0.88, duration: 0.66, ease: "power2.out" }, cur);
+          cur += 0.66 + 0.16;
+        }
+
+        // The rule draws left-to-right, then the source strip stamps up after it lands.
+        tl.from(rule, { scaleX: 0, duration: 0.7, ease: "expo.out" }, cur);
+        cur += 0.7;
+
+        if (hasSource) {
+          tl.fromTo(strip, { y: 16, opacity: 0 },
+            { y: 0, opacity: 0.66, duration: 0.6, ease: "power1.out" }, cur + 0.2);
+        }
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

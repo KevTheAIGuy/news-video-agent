@@ -1,0 +1,120 @@
+<!doctype html>
+<!-- big-stat — one hero number counting up over a branded glow.
+     content: { value, prefix?, suffix?, decimals?, label, sub? }
+     Reference implementation for every b-roll template: read window.__DATA via HF,
+     build the DOM synchronously, register ONE paused GSAP timeline, no exit tweens.
+
+     Two anchor sets, one file. Vertical stacks the number over its label. Landscape
+     sets them side by side, because the wide frame has horizontal room to spend and
+     half the height to stack in. Everything else is shared. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      #root { position: relative; overflow: hidden; }
+      #glow { position: absolute; inset: 0; }
+      #wrap {
+        position: absolute; inset: 0;
+        display: flex; align-items: center; justify-content: center;
+        box-sizing: border-box;
+      }
+      #value {
+        line-height: 1; font-variant-numeric: tabular-nums; font-weight: 800;
+        white-space: nowrap; flex: none;
+      }
+      #text { flex: none; }
+      #label { font-weight: 700; line-height: 1.15; }
+      #sub { line-height: 1.3; }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="glow"></div>
+      <div id="wrap">
+        <div id="value">0</div>
+        <div id="text">
+          <div id="label"></div>
+          <div id="sub"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C, c = Object.assign(
+          { value: 92, prefix: "", suffix: "%", decimals: 0, label: "of customers come back", sub: "" },
+          HF.content
+        );
+
+        document.getElementById("root").style.background = C.dark_bg;
+        document.getElementById("glow").style.backgroundImage =
+          "radial-gradient(circle at 50% " + HF.pick("42%", "40%") + ", " +
+          HF.rgba(C.accent, 0.22) + ", transparent 55%)";
+
+        var S = HF.SAFE, box = HF.safeBox();
+        /* Landscape centres in a shorter box than the safe zone: the bottom-left PiP
+           starts at y=610 with only 1080px of frame, so a truly centred block would
+           sit under it. Vertical has the height to centre honestly and is untouched. */
+        var bottomReserve = HF.pick(0, 180);
+        var wrap = document.getElementById("wrap");
+        Object.assign(wrap.style, {
+          padding: S.top + "px " + S.side + "px " + (S.bottom + bottomReserve) + "px",
+          flexDirection: HF.pick("column", "row"),
+          gap: HF.px(20, 96)
+        });
+
+        var labelMax = HF.pick(920, 760);
+        var text = document.getElementById("text");
+        Object.assign(text.style, { maxWidth: labelMax + "px", textAlign: HF.pick("center", "left") });
+
+        var label = document.getElementById("label");
+        Object.assign(label.style, { fontFamily: HF.font, fontSize: HF.px(52, 56), color: C.text });
+        label.textContent = c.label;
+
+        var sub = document.getElementById("sub");
+        if (c.sub) {
+          Object.assign(sub.style, { fontFamily: HF.font, fontSize: HF.px(36, 36), color: C.mist, marginTop: "14px" });
+          sub.textContent = c.sub;
+        } else {
+          sub.style.display = "none";
+        }
+
+        var value = document.getElementById("value");
+        var decimals = c.decimals || 0;
+        var size = HF.pick(230, 300);
+        Object.assign(value.style, { fontFamily: HF.font, fontSize: size + "px", color: C.accent });
+        // Fit the widest string the count-up will ever show, so a long value ($1,250,000)
+        // shrinks instead of running off the frame. Measured before any tween exists.
+        value.textContent = (c.prefix || "") + HF.fmt(c.value, decimals, decimals === 0) + (c.suffix || "");
+        var room = HF.pick(box.w, box.w - 96 - labelMax);
+        var natural = value.getBoundingClientRect().width;
+        if (natural > room) value.style.fontSize = Math.floor(size * room / natural) + "px";
+
+        var tl = gsap.timeline({ paused: true });
+        tl.from(value, { scale: 0.7, opacity: 0, duration: 0.7, ease: "back.out(1.6)" }, 0.13);
+        HF.countUp(tl, value, {
+          to: c.value, decimals: decimals,
+          prefix: c.prefix || "", suffix: c.suffix || "", duration: 1.4
+        }, 0.2);
+        tl.from(label, { y: 24, opacity: 0, duration: 0.55, ease: "power3.out" }, 1.0);
+        if (c.sub) tl.from(sub, { y: 16, opacity: 0, duration: 0.5, ease: "power2.out" }, 1.15);
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

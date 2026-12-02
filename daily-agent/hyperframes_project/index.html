@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Daily AI News</title>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+  :root {
+    --primary: #1E3A8A;
+    --accent:  #C9A227;
+    --ink:     #111827;
+    --paper:   #FFFFFF;
+    --highlight: #C9A227;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px; height: 1920px; overflow: hidden;
+    background: var(--primary); color: var(--paper);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+  #bg-gradient {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(900px 600px at 50% 0%, rgba(255,255,255,0.10), transparent 60%),
+      linear-gradient(180deg, var(--primary) 0%, #142A6B 100%);
+  }
+  #wordmark {
+    position: absolute; top: 48px; left: 0; right: 0;
+    text-align: center; font-weight: 900; font-size: 38px;
+    letter-spacing: 1.5px; color: var(--accent); text-transform: uppercase;
+    opacity: 0.95;
+  }
+  #avatar-wrap {
+    position: absolute; left: 0; right: 0; bottom: 0; top: 0;
+    display: flex; align-items: flex-end; justify-content: center;
+    transform-origin: bottom center;
+    will-change: transform, opacity;
+  }
+  #avatar {
+    width: 1080px; height: 1920px;
+    object-fit: cover; object-position: center center;
+  }
+  /* Caption chunks — Hyperframes manages visibility via data-start/data-duration */
+  .caption-chunk {
+    position: absolute; left: 60px; right: 60px;
+    bottom: 240px;
+    text-align: center; pointer-events: none;
+    font-weight: 900; font-size: 76px; line-height: 1.05;
+    color: var(--paper); text-shadow: 0 6px 24px rgba(0,0,0,0.55);
+    letter-spacing: 0.5px;
+    padding: 24px 28px;
+    background: rgba(0,0,0,0.35);
+    border-radius: 24px;
+    /* Pop entrance — runs once when element becomes visible */
+    animation: pop 220ms ease-out;
+  }
+  .caption-chunk .word { color: var(--highlight); }
+  @keyframes pop {
+    0%   { transform: scale(0.85); opacity: 0; }
+    60%  { transform: scale(1.05); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  /* Graphic surfaces */
+  .graphic {
+    position: absolute; left: 60px; right: 60px; top: 200px;
+    display: flex; flex-direction: column; align-items: center; gap: 28px;
+    color: var(--paper);
+    animation: pop 280ms ease-out;
+  }
+  .gx-card {
+    width: 100%;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,255,255,0.18);
+    border-radius: 32px;
+    padding: 48px;
+    backdrop-filter: blur(8px);
+  }
+  .gx-big-stat {
+    font-size: 280px; font-weight: 900; color: var(--accent); line-height: 1;
+    text-align: center;
+  }
+  .gx-label { font-size: 56px; font-weight: 700; text-align: center; opacity: 0.95; }
+  .gx-headline { font-size: 84px; font-weight: 900; line-height: 1.05; text-align: center; }
+  .gx-source { font-size: 36px; opacity: 0.7; text-align: center; margin-top: 12px; }
+  .gx-bullets { font-size: 56px; font-weight: 700; line-height: 1.4; }
+  .gx-bullets li {
+    margin: 12px 0; padding-left: 36px; position: relative; list-style: none;
+  }
+  .gx-bullets li::before {
+    content: ""; position: absolute; left: 0; top: 22px;
+    width: 14px; height: 14px; border-radius: 50%; background: var(--accent);
+  }
+  .gx-compare {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 32px; width: 100%;
+  }
+  .gx-compare .side {
+    background: rgba(255,255,255,0.10); border-radius: 28px; padding: 36px;
+    text-align: center; font-size: 52px; font-weight: 800;
+  }
+  .gx-compare .side.right {
+    background: rgba(201,162,39,0.18); color: var(--accent);
+  }
+  .gx-logo-drop {
+    display: flex; flex-direction: column; gap: 18px; align-items: center;
+  }
+  .gx-logo-drop .entity {
+    font-size: 96px; font-weight: 900; color: var(--accent);
+  }
+  .gx-logo-drop .tagline {
+    font-size: 48px; font-weight: 700; opacity: 0.9;
+  }
+  #lower-third {
+    position: absolute; bottom: 40px; left: 60px; right: 60px;
+    display: flex; align-items: center; justify-content: space-between;
+    color: var(--paper); opacity: 0.85;
+  }
+  #lower-third .brand {
+    font-size: 32px; font-weight: 700; color: var(--accent); letter-spacing: 1.5px;
+  }
+  #lower-third .date { font-size: 28px; opacity: 0.7; }
+</style>
+</head>
+<body>
+  <div id="root"
+       data-composition-id="main"
+       data-width="1080"
+       data-height="1920"
+       data-start="0"
+       data-duration="60">
+    <div id="bg-gradient"></div>
+    <div id="wordmark">YOUR BRAND</div>
+
+    <div id="avatar-wrap">
+      <video id="avatar"
+             class="clip"
+             muted playsinline preload="auto"
+             data-start="0"
+             data-duration="60"
+             data-media-start="0"
+             data-track-index="0"></video>
+    </div>
+
+    <!-- Audio is muxed post-Hyperframes via ffmpeg (see edit.mux_audio). -->
+
+
+    <!-- Graphic clips injected here -->
+    <div id="graphic-container"></div>
+
+    <!-- Caption clips injected here -->
+    <div id="caption-container"></div>
+
+    <div id="lower-third">
+      <div class="brand">YOUR BRAND</div>
+      <div class="date"></div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  // Hyperframes 0.6.67: window.__hyperframes.getVariables() returns the JSON loaded
+  // from --variables-file. The renderer scrubs <video>/<audio> currentTime per frame
+  // and toggles .clip visibility based on data-start / data-start+data-duration.
+  // GSAP timelines registered to window.__timelines["<comp-id>"] are scrubbed too.
+
+  function $(s) { return document.querySelector(s); }
+
+  const vars = (window.__hyperframes && window.__hyperframes.getVariables)
+    ? window.__hyperframes.getVariables()
+    : {};
+
+  const beats = (vars.beats || []).slice().sort((a, b) => a.start_ms - b.start_ms);
+  const assets = vars.assets || {};
+  const brand = vars.brand || {};
+  const date = vars.date || "";
+  const durationMs = vars.duration_ms || (beats.length ? beats[beats.length - 1].end_ms : 60000);
+  const durationS = durationMs / 1000;
+
+  // --- Brand application ---
+  const root = document.documentElement;
+  if (brand.primary) root.style.setProperty("--primary", brand.primary);
+  if (brand.accent) {
+    root.style.setProperty("--accent", brand.accent);
+    root.style.setProperty("--highlight", brand.caption_highlight || brand.accent);
+  }
+  if (brand.ink) root.style.setProperty("--ink", brand.ink);
+  if (brand.paper) root.style.setProperty("--paper", brand.paper);
+  $("#wordmark").textContent = (brand.wordmark_text || "Your Brand").toUpperCase();
+  $("#lower-third .date").textContent = date;
+  $("#lower-third .brand").textContent = (brand.wordmark_text || "Your Brand").toUpperCase();
+
+  // --- Set composition duration on #root ---
+  const rootEl = $("#root");
+  rootEl.setAttribute("data-duration", String(durationS));
+
+  // --- Avatar: <video class="clip"> with all-intra source ---
+  // Hyperframes scrubs the video by setting currentTime per frame.
+  // The source is encoded all-intra (every frame a keyframe) in _crop_to_portrait
+  // so each seek lands on the exact target frame, not a stale nearby keyframe.
+  const avatarVideo = $("#avatar");
+  const avatarSrc = assets.avatar_video;
+  if (avatarSrc) {
+    avatarVideo.setAttribute("src", avatarSrc);
+    avatarVideo.setAttribute("data-duration", String(durationS));
+  }
+
+  // --- Build caption chunks as clips (Hyperframes shows/hides based on data-start/duration) ---
+  const capContainer = $("#caption-container");
+  beats.forEach((beat) => {
+    (beat.captions || []).forEach((cap) => {
+      const div = document.createElement("div");
+      div.className = "clip caption-chunk";
+      div.setAttribute("data-start", String(cap.start_ms / 1000));
+      div.setAttribute("data-duration", String(Math.max(0.05, (cap.end_ms - cap.start_ms) / 1000)));
+      div.setAttribute("data-track-index", "2");
+      div.innerHTML = `<span class="word">${escapeHtml(cap.text)}</span>`;
+      capContainer.appendChild(div);
+    });
+  });
+
+  // Empty GSAP timeline (Hyperframes only supports a small set of CSS properties
+  // and `set/to/from/fromTo` — `tl.call` does NOT fire during seek).
+  const tl = gsap.timeline({ paused: true });
+  tl.set("#avatar-wrap", { opacity: 1 }, 0);
+  window.__timelines = window.__timelines || {};
+  window.__timelines["main"] = tl;
+
+  // ---------- helpers ----------
+
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, function (c) {
+      return {
+        "&": "&amp;", "<": "&lt;", ">": "&gt;",
+        '"': "&quot;", "'": "&#39;",
+      }[c];
+    });
+  }
+
+  function buildGraphic(beat) {
+    const hint = beat.graphic_hint || "NONE";
+    const p = beat.graphic_payload || {};
+    const card = document.createElement("div");
+    card.className = "gx-card";
+
+    if (hint === "BIG_STAT") {
+      const n = document.createElement("div"); n.className = "gx-big-stat";
+      n.textContent = p.value || "";
+      const l = document.createElement("div"); l.className = "gx-label";
+      l.textContent = p.label || "";
+      card.appendChild(n); card.appendChild(l);
+    } else if (hint === "HEADLINE_CARD") {
+      const h = document.createElement("div"); h.className = "gx-headline";
+      h.textContent = p.headline || beat.text || "";
+      const s = document.createElement("div"); s.className = "gx-source";
+      s.textContent = p.source || "";
+      card.appendChild(h); card.appendChild(s);
+    } else if (hint === "BULLET_REVEAL") {
+      const ul = document.createElement("ul"); ul.className = "gx-bullets";
+      (p.bullets || []).forEach((b) => {
+        const li = document.createElement("li"); li.textContent = b; ul.appendChild(li);
+      });
+      card.appendChild(ul);
+    } else if (hint === "COMPARE_TWO") {
+      const grid = document.createElement("div"); grid.className = "gx-compare";
+      const left = document.createElement("div"); left.className = "side"; left.textContent = p.left || "";
+      const right = document.createElement("div"); right.className = "side right"; right.textContent = p.right || "";
+      grid.appendChild(left); grid.appendChild(right);
+      card.appendChild(grid);
+    } else if (hint === "LOGO_DROP") {
+      const box = document.createElement("div"); box.className = "gx-logo-drop";
+      const ent = document.createElement("div"); ent.className = "entity"; ent.textContent = p.entity || "";
+      const tag = document.createElement("div"); tag.className = "tagline"; tag.textContent = p.tagline || "";
+      box.appendChild(ent); box.appendChild(tag);
+      card.appendChild(box);
+    } else if (hint === "NONE") {
+      return null;
+    } else {
+      const f = document.createElement("div"); f.className = "gx-headline";
+      f.textContent = beat.text || "";
+      card.appendChild(f);
+    }
+    return card;
+  }
+})();
+</script>
+</body>
+</html>

@@ -8,8 +8,8 @@ custom prompt in <project>/music_prompt.txt to override. make_final mixes at ~0.
 default (set spec["music"]={"file":"music.mp3","vol":0.13} to tune).
 Usage: python gen_music.py <project> [length_seconds]"""
 import os, sys, json, urllib.request, urllib.error, ssl, subprocess
-ctx = ssl.create_default_context()
 import _env; _env.load()  # auto-load repo-root .env if present
+ctx = ssl.create_default_context()
 EL = os.environ["ELEVENLABS_API_KEY"]
 SYS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def proj(p): return p if os.path.isabs(p) else os.path.join(SYS, "projects", p)

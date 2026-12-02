@@ -1,0 +1,211 @@
+<!doctype html>
+<!-- avatar-overlay — lower-third motion graphics on a TRANSPARENT background, composited
+     over the talking head by make_final.py. No avatar video, no captions (those are
+     ASS-only). Fully transparent whenever no segment is active, so it never darkens the
+     presenter outside its beats.
+     content: { segments: [{ fromMs, toMs, step?, title, badge?, kind? }] }
+     kind:"hook" renders the upper-middle HOOK treatment (one big centred line above the
+     face, optional accent kicker chip from `step`, accent rule) so second 0 is never a
+     bare talking head. Any segment WITHOUT kind renders the lower third exactly as before.
+     Rendered with --transparent -> overlay.mov (alpha).
+
+     One card, two anchor sets. Vertical keeps every number that shipped. Landscape has
+     1080px of height instead of 1920, so the lower third cannot stack below the PiP: it
+     moves RIGHT of the PiP column (x > exclude.pip_x_max) and sits just above its own
+     940-1020 caption band, using the width the wide frame gives it. The hook band stays
+     upper-middle in both but gets shorter, higher and smaller in landscape. -->
+
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      #root { position: relative; overflow: hidden; background: transparent; }
+      .seg { position: absolute; inset: 0; opacity: 0; }
+      .scrim { position: absolute; inset: 0; }
+      /* Box set in JS: the landscape anchors are a different shape, not a smaller one. */
+      .lower { position: absolute; }
+      .step-num { font-weight: 800; line-height: 0.8; margin-bottom: 4px; }
+      .step-word { font-weight: 800; letter-spacing: 4px; margin-bottom: 14px; }
+      .title { font-weight: 700; line-height: 1.05; }
+      .badge {
+        display: inline-flex; align-items: center; margin-top: 22px;
+        padding: 12px 26px; border-radius: 999px; font-weight: 600;
+      }
+      /* HOOK: upper middle (y 380-820 vertical, y 150-450 landscape), clear of the caption
+         band, the PiP corner and the safe zone. Never overlaps the lower third — a hook
+         segment has no .lower. Box set in JS. */
+      .hook {
+        position: absolute;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center; text-align: center;
+      }
+      .hook-kicker {
+        display: inline-flex; align-items: center;
+        padding: 10px 26px; border-radius: 999px;
+        font-weight: 700; letter-spacing: 3px;
+      }
+      .hook-title { font-weight: 800; line-height: 1.12; white-space: pre-line; }
+      .hook-rule { border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    ></div>
+
+    <script>
+      (function () {
+        var C = HF.C, root = document.getElementById("root");
+        var segments = (HF.content.segments || []).slice().sort(function (a, b) {
+          return a.fromMs - b.fromMs;
+        });
+
+        /* ---- the only numbers that differ per ratio -------------------------------
+           Lower third. Vertical: full safe width, bottom 640 -> the block ends at y1280,
+           clear of the 1340-1440 caption band and the y>1450 PiP. Landscape: the same
+           trick is impossible in 1080px of height, so the block sidesteps instead — left
+           edge at 440 clears the PiP column (pip_x_max 410) entirely, which frees it to
+           drop to y~890, just above the 940-1020 caption band, and to use the width. */
+        var LOWER = {
+          left: HF.px(60, 440), right: HF.SAFE.side + "px", bottom: HF.px(640, 190)
+        };
+        /* Hook band: upper middle in both. Landscape gets a shorter, higher band. */
+        var HOOK = {
+          left: HF.px(90, 96), right: HF.px(90, 96),
+          top: HF.px(380, 150), height: HF.px(440, 300)
+        };
+        var F = {
+          title: HF.px(64, 54), num: HF.px(150, 120), word: HF.px(34, 30),
+          badge: HF.px(32, 28), hook: HF.px(84, 68), kicker: HF.px(30, 26)
+        };
+
+        var tl = gsap.timeline({ paused: true });
+
+        segments.forEach(function (s, i) {
+          var from = s.fromMs / 1000, to = s.toMs / 1000;
+          var isNum = /^\d+$/.test(String(s.step || ""));
+
+          var isHook = s.kind === "hook";
+          var hTop = (isHook && s.hookTop != null) ? Number(s.hookTop) : null;
+          var hookCy = hTop != null ? Math.round((hTop + 220) / 1920 * 100) : 31;
+          var seg = HF.el("div", "seg");
+          // readability scrim: a soft dark band behind the lower-third, clear of the face
+          var scrim = HF.el("div", "scrim", {
+            backgroundImage: isHook
+              // hook: a soft radial pool centred on the hook block, so the big line stays
+              // legible over a moving face without banding the whole frame. The radii are
+              // % of the frame box, so both have to move when the box changes shape.
+              ? HF.pick(
+                  "radial-gradient(ellipse 68% 21% at 50% " + hookCy + "%, rgba(0,0,0,0.62) 0%, " +
+                  "rgba(0,0,0,0.5) 52%, rgba(0,0,0,0) 100%)",
+                  "radial-gradient(ellipse 36% 24% at 50% 28%, rgba(0,0,0,0.62) 0%, " +
+                  "rgba(0,0,0,0.5) 52%, rgba(0,0,0,0) 100%)")
+              // lower third: the band has to sit under wherever that ratio parked the block.
+              : HF.pick(
+                  "linear-gradient(180deg, rgba(0,0,0,0) 48%, rgba(0,0,0,0.5) 60%, " +
+                  "rgba(0,0,0,0.5) 70%, rgba(0,0,0,0) 82%)",
+                  "linear-gradient(180deg, rgba(0,0,0,0) 52%, rgba(0,0,0,0.5) 64%, " +
+                  "rgba(0,0,0,0.5) 80%, rgba(0,0,0,0) 92%)")
+          });
+
+          if (isHook) {
+            var hook = HF.el("div", "hook", hTop != null ? Object.assign({}, HOOK, { top: hTop + "px" }) : HOOK);
+            if (s.step) {
+              hook.appendChild(HF.el("div", "hook-kicker", {
+                fontFamily: HF.font, fontSize: F.kicker, color: C.text, background: C.accent,
+                marginBottom: HF.px(20, 16)
+              }, s.step));
+            }
+            hook.appendChild(HF.el("div", "hook-title", {
+              fontFamily: HF.font, fontSize: F.hook, color: C.text,
+              // Landscape has the width for one long line; cap it so it still reads as a
+              // hook block rather than a 1700px ribbon of text.
+              maxWidth: HF.pick("none", "1200px"),
+              textShadow: "0 6px 28px rgba(0,0,0,0.55)"
+            }, s.title || ""));
+            hook.appendChild(HF.el("div", "hook-rule", {
+              background: C.accent, width: HF.px(160, 130), height: HF.px(8, 6),
+              marginTop: HF.px(26, 20)
+            }));
+            if (s.badge) {
+              hook.appendChild(HF.el("div", "badge", {
+                fontFamily: HF.font, fontSize: F.badge, color: C.text,
+                background: HF.rgba(C.text, 0.12),
+                border: "1px solid " + HF.rgba(C.text, 0.25)
+              }, s.badge));
+            }
+            seg.appendChild(scrim);
+            seg.appendChild(hook);
+            root.appendChild(seg);
+
+            // Land fast: first tween at from+0.15s, fully in by ~from+0.35s.
+            var hSpan = Math.max(0.3, to - from);
+            var hOut = Math.min(0.27, hSpan * 0.25);
+            tl.fromTo(seg, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power2.out" }, from + 0.15);
+            tl.fromTo(hook, { y: 22 }, { y: 0, duration: 0.34, ease: "power3.out" }, from + 0.15);
+            tl.to(seg, { opacity: 0, duration: hOut, ease: "power2.in" }, to - hOut);
+            return;
+          }
+
+          var lower = HF.el("div", "lower", LOWER);
+
+          if (s.step) {
+            var step = isNum
+              ? HF.el("div", "step-num", {
+                  fontFamily: HF.font, fontSize: F.num, color: HF.rgba(C.text, 0.14)
+                }, s.step)
+              : HF.el("div", "step-word", {
+                  fontFamily: HF.font, fontSize: F.word, color: C.accent2
+                }, s.step);
+            lower.appendChild(step);
+          }
+
+          var title = HF.el("div", "title", {
+            fontFamily: HF.font, fontSize: F.title, color: C.text
+          }, s.title || "");
+          lower.appendChild(title);
+
+          if (s.badge) {
+            lower.appendChild(HF.el("div", "badge", {
+              fontFamily: HF.font, fontSize: F.badge, color: C.text,
+              background: HF.rgba(C.text, 0.12),
+              border: "1px solid " + HF.rgba(C.text, 0.25)
+            }, s.badge));
+          }
+
+          seg.appendChild(scrim);
+          seg.appendChild(lower);
+          root.appendChild(seg);
+
+          // Each segment shows ONLY within [fromMs, toMs): rise + fade in, hold, fade out.
+          // The fade-out here is required (the layer must return to fully transparent
+          // between beats), which is why this composition is exempt from the usual
+          // no-exit-tweens rule.
+          var span = Math.max(0.3, to - from);
+          var inDur = Math.min(0.45, span * 0.3);
+          var outDur = Math.min(0.27, span * 0.25);
+          tl.fromTo(seg, { opacity: 0 }, { opacity: 1, duration: inDur, ease: "power2.out" }, from);
+          tl.fromTo(lower, { y: 26 }, { y: 0, duration: inDur * 1.3, ease: "power3.out" }, from);
+          tl.to(seg, { opacity: 0, duration: outDur, ease: "power2.in" }, to - outDur);
+        });
+
+        // Hold the (transparent) layer out to the full talking-head length.
+        tl.set({}, {}, HF.dur);
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

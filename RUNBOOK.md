@@ -5,33 +5,33 @@ branded **9:16 talking-head social video (~45-60s)**: your AI twin presenting to
 full-screen motion-graphic b-roll cutaways with a circular PiP of him, karaoke captions the
 whole way through, an optional brand watermark, a CTA card to close, a **subtle background
 music bed**, and **sound effects timed to the on-screen motion**. Works for ANY brand or
-topic. Each video rotates to a different Avatar-V look. Reference cuts:
-`projects/social-consistency/final.mp4` and `projects/website-leads/final.mp4`.
+topic. Each video rotates to a different Avatar-V look.
 
-**The operator doc is the `social-media-video` skill** (`~/.claude/skills/social-media-video/
-SKILL.md`) — it drives this engine end to end. This runbook is the engine reference and is
-kept in sync with that skill. Engine root: `<engine-root>\`.
+**The operator docs are the Claude Code skills in `claude-skill/`** (`shorts-video` for a
+topic, `social-media-video` for a finished script); they drive this engine end to end. This
+runbook is the engine reference. The engine root is the repo root.
 **All pipeline commands run from the engine root.**
 
 Requires env vars `HEYGEN_API_KEY` and `ELEVENLABS_API_KEY` (and `APIFY_API_TOKEN` for the
 reviews scraper), plus `ffmpeg`/`ffprobe`, Python (with `playwright` + `pillow`), and cached
-Chromium. The presenter is always **your AI twin + voice** (HeyGen Avatar V); the brand
+Chromium. The presenter is always **your AI twin + voice** (HeyGen); the brand
 only changes the on-screen styling (logo, colors, CTA), not who is on camera.
 
-## Safe zone & legibility (NON-NEGOTIABLE — every scene, overlay, caption, and the CTA)
-All text and key content stay within the safe zone: **≥150px from the top**, **≥170px from
-the bottom**, **≥60px side margins**, nothing important touching the edges. **Min font sizes:**
-headlines 56px+, body/subtitles 36px+, labels/small text 28px absolute minimum (nothing under
-28px). The Remotion templates enforce this via `remotion/src/lib/theme.ts` (`SAFE =
-{top:150, bottom:170, side:60}`) + the `SafeZone` component; captions (66px) and the CTA card
-are built to the same bounds. During a cutaway the circular PiP sits bottom-left — keep scene
-content out of x<430 & y>1450 and out of the caption band (~y 1340–1440). Verified as a final
-QC check in step 9.
+## Two routes
+
+**Current default for new 9:16 shorts: the short kit (`short-kit/`).** One HeyGen Avatar 6
+take, cut out locally, composited full-width over designed walls, every reveal landing on a
+measured word. `short-kit/README.md` covers it end to end. It reuses this engine's
+`gen_vo.py` (narration), `transcribe.py` (word timings) and `gen_sfx.py` / `gen_music.py`.
+
+**Classic route (this runbook):** a talking head with HyperFrames template cutaways, a
+circular PiP, karaoke ASS captions and a CTA card, composed by `make_final.py`. Still
+supported, and still the quickest path from a supplied script.
 
 ## Branding
 Each project has a `brand.json` (name, wordmark, logo, colors, font, cta) read by
 `brandlib.py`; `make_captions.py` (accent active word), `make_final.py` (CTA card, accent
-ring, watermark), and `render_remotion.py` (template colors + font) all use it. No `brand.json`
+ring, watermark), and `render_hyperframes.py` (template colors + font) all use it. No `brand.json`
 → falls back to `config/brand_default.json`. No brand guide for a video → copy
 `config/brand_default.json` (no logo/watermark, premium palette). A logo present → corner
 watermark shown; absent → no watermark. Schema:
@@ -45,29 +45,30 @@ watermark shown; absent → no watermark. Schema:
   "cta": { "headline":"BOOK YOUR FREE CALL", "sub":"Tap the link below" } }
 ```
 Always set the CTA `headline`/`sub` from the script's closing call to action. Font only if it
-is installed on the machine, else leave "Arial" (a real system font in Remotion's Chrome).
+is installed on the machine, else leave "Arial" (a real system font in the render Chrome).
 
 ## Folder layout
 ```
-Social Media Video Agent/
+news-video-agent/
   RUNBOOK.md              <- this file (engine reference; the skill is the operator doc)
-  brand/                  <- your brand logo, optional (keyed PNG)
+  brand/                  <- your own logo (optional) — shared
   lib/                    <- gsap.min.js, scene_template.html — shared (GSAP fallback path)
-  remotion/               <- Remotion template project (DEFAULT b-roll + overlay engine)
-    src/templates/        <- CursorDemo, Reviews, DataViz, KineticTitle, BigStat, Quote, AvatarOverlay
-    src/lib/, src/brand/  <- theme/SAFE zone, anim, CountUp, brand binding
+  hyperframes/            <- HyperFrames template project (DEFAULT b-roll + overlay engine)
+    templates/*.html      <- cursor-demo, reviews, data-viz, kinetic-title, big-stat, quote,
+                             avatar-overlay, social-feed, task-overload, content-calendar, lead-inbox
+    lib/hf.js             <- brand binding, SAFE zone, countUp, deterministic rand
   config/
     settings.json         <- voice id, motion prompt, fallback avatar
     avatars.json          <- Avatar-V-eligible look pool (rotation)
     rotation_state.json   <- last avatar index used
-    brand_default.json   <- your brand brand preset    brand_default.json <- no-logo premium preset
+    brand_default.json    <- no-logo premium preset (copy it to make your own preset)
   scripts/                <- the pipeline (below) + brandlib.py + build_avatar_pool.py
   projects/<slug>/        <- ONE folder per video (internal workspace)
     script.txt            <- INPUT: the spoken VO script (plain text, no on-screen text)
     broll-notes.md        <- INPUT: what each cutaway shows + which line
     brand.json            <- this video's brand
     spec.json             <- timeline (b-roll, overlay, music, sfx, cta_start, duration, crops)
-    remotion/<scene>.json <- per-cutaway content for Remotion templates
+    scenes/<scene>.json   <- per-cutaway content for HyperFrames templates
     assets/               <- screenshots/images a template references by basename
     vo.mp3 words.json talking_head.mp4 music.mp3 sfx/*.mp3
     broll/*.mp4 overlay.mov captions.ass final.mp4
@@ -81,9 +82,9 @@ run `python scripts/slim_projects.py` (dry-run) then `--apply`. It drops ONLY th
 regenerable AV (`talking_head.mp4`, `vo.mp3`, `music.mp3`, `overlay.mov`, `captions.ass`,
 `broll/*.mp4`, `sfx/`, render scratch) and ALWAYS keeps `final.mp4` plus every authored
 source (`script.txt`, `spec.json`, `brand.json`, `broll-notes.md`, `words.json`,
-`remotion/scene*.json`). It never deletes a project folder or a source file, and it skips
+`scenes/*.json`). It never deletes a project folder or a source file, and it skips
 source-only projects (no `final.mp4`). Use `--keep <slug>` to leave the current build
-untouched. `remotion/build/` and `scripts/__pycache__/` are caches — safe to delete anytime,
+untouched. `projects/*/hf/` (staged scene projects) and `scripts/__pycache__/` are caches — safe to delete anytime,
 they regenerate on the next render.
 
 ## The pipeline (run every step from the engine root; each script takes `<slug>`)
@@ -92,8 +93,7 @@ they regenerate on the next render.
 skill was invoked — that is where the deliverable goes in step 9). Create `projects/<slug>/`,
 save the spoken VO to `script.txt` and any notes to `broll-notes.md`. Make
 `projects/<slug>/broll/` and copy `lib/gsap.min.js` into it. Write `projects/<slug>/brand.json`
-(from the brand guide, or copy `config/brand_default.json` for no-logo, or
-`config/brand_default.json` for your brand); set its `cta` from the script's closing CTA. Clean
+(from the brand guide, or copy `config/brand_default.json` for no-logo); set its `cta` from the script's closing CTA. Clean
 `script.txt` to tight, outcome-first ad copy, **no em dashes**, no fabricated stats, ~110-150
 words ≈ 45-60s. Only spoken words go in `script.txt`.
 
@@ -103,17 +103,28 @@ printed duration; if outside ~45-60s, adjust `script.txt` and re-run.
 **2. Transcribe:** `python scripts/transcribe.py <slug>` → `words.json` (word timings).
 
 **3. Render avatar — START IN BACKGROUND NOW (long pole, ~5 min).**
-`python scripts/render_avatar.py <slug>` → `talking_head.mp4` via HeyGen Avatar V. Auto-rotates
-the look pool (each video a different look) and falls back to the configured default look if
-one is ineligible (`--look <id>` forces one). Kick it off right after step 2 so it renders
-while you write `spec.json`, author b-roll, and generate audio.
+Two paths to the same `talking_head.mp4` (HeyGen Avatar V, auto-rotating look pool, falls back to
+the configured fallback look (`fallback_look_id`) if one is ineligible; `--look <id>` forces one). **They bill
+different credit pools.**
+
+*Default — the HeyGen MCP (subscription credits):*
+`python scripts/render_avatar.py <slug> --mcp-plan` uploads the VO and prints the create args.
+Call `mcp__heygen__create_video_from_avatar` with exactly those args — never substitute your own
+avatar, engine, or motion prompt — then `python scripts/render_avatar.py <slug> --fetch <video_id>`.
+
+*Fallback — the API key (separate, smaller API bucket):* `python scripts/render_avatar.py <slug>`.
+Use it when the `heygen` MCP is unauthenticated (headless runs) or the MCP create errors. Same
+look, same engine, same output file.
+
+Kick it off right after step 2 so it renders while you write `spec.json`, author b-roll, and
+generate audio.
 
 **4. Plan the timeline → write `spec.json`.** Read `words.json` and map each b-roll cutaway to
 the moment its line is spoken (this drives captions, PiP, cutaways, and the CTA together).
 ```json
 { "duration": 46.38, "cta_start": 38.98, "avatar_crop_x": 1420,
   "pip": {"size":680,"x":360,"y":0},
-  "brolls": [ {"file":"scene1.mp4","start":11.9,"dur":6.4,"engine":"remotion","template":"cursor-demo"}, ... ],
+  "brolls": [ {"file":"scene1.mp4","start":11.9,"dur":6.4,"engine":"hyperframes","template":"cursor-demo"}, ... ],
   "overlay": {"file":"overlay.mov","segments":[{"fromMs":2000,"toMs":8000,"step":"01","title":"Hook line","badge":"Why it matters"}]},
   "music": {"file":"music.mp3","vol":0.13},
   "sfx": [ {"file":"sfx/alarm_boom.mp3","t":14.4,"vol":0.30}, ... ] }
@@ -125,23 +136,23 @@ the moment its line is spoken (this drives captions, PiP, cutaways, and the CTA 
 - Captions auto-cover the whole timeline (step 7); PiP auto-shows during b-roll.
 - `avatar_crop_x` set in 6a, `pip` set in 6b. `overlay`/`music`/`sfx` are optional (steps 5b/7b).
 
-**5. Author + render each b-roll cutaway — Remotion is the DEFAULT.** For each cutaway pick a
+**5. Author + render each b-roll cutaway — HyperFrames is the DEFAULT.** For each cutaway pick a
 **template** (`cursor-demo`, `reviews`, `data-viz`, `kinetic-title`, `big-stat`, `quote`, plus
 the richer scene templates `social-feed`, `task-overload`, `content-calendar`, `lead-inbox`),
-write its content to `projects/<slug>/remotion/<scene>.json` and tag it in `spec.brolls[]` with
-`"engine":"remotion","template":"<id>"`. Then render — **batch is the fast default once the
-brolls are in spec.json (bundles ONCE):**
+write its content to `projects/<slug>/scenes/<scene>.json` and tag it in `spec.brolls[]` with
+`"engine":"hyperframes","template":"<id>"`. Then render — **batch is the fast default once the
+brolls are in spec.json:**
 ```
-python scripts/render_remotion.py <slug> --all                                   # all remotion brolls at once
-python scripts/render_remotion.py <slug> <scene> --dur <dur> --template <id>     # or one scene
+python scripts/render_hyperframes.py <slug> --all                                   # all brolls at once
+python scripts/render_hyperframes.py <slug> <scene> --dur <dur> --template <id>     # or one scene
 ```
-→ `broll/<scene>.mp4` (opaque, 1080x1920@30, exact length, on-brand from `brand.json`). Template
-content schemas + rules live in the skill's `references/remotion-scene-contract.md`. After every
-render the wrapper kills only its leftover **headless** Chrome (never your real browser) so the
-compose can't stall. Auto-source content first (`scripts/shoot_url.py <url>
+→ `broll/<scene>.mp4` (opaque, 1080x1920@30, exact length, on-brand from `brand.json`). Add
+`--quality draft` while iterating, then re-render at the default `standard` before composing.
+Template content schemas + rules live in the skill's `references/hyperframes-scene-contract.md`.
+Auto-source content first (`scripts/shoot_url.py <url>
 projects/<slug>/assets/<name>.png [--scroll N] [--full]` for screenshots; `scripts/fetch_reviews.py
 <slug> "<maps-url>" [--max 3]` for reviews) — but anything you drop in `assets/` or
-`remotion/<scene>.json` wins. Extract a frame from each scene and LOOK at it for quality +
+`scenes/<scene>.json` wins. Extract a frame from each scene and LOOK at it for quality +
 on-brand styling.
 - **Fallback (bespoke scene only):** if no template fits, author an HTML/GSAP scene per the
   skill's `references/broll-scene-contract.md` (one paused `window.__tl`, deterministic) and
@@ -153,7 +164,7 @@ talking beat is better kept on the presenter's face than cut away (a hook, a key
 01/02/03 structure), add overlay graphics. Author `spec["overlay"].segments` (each
 `{fromMs,toMs,step,title,badge}`; `step` = "01" big number or a short word), then:
 ```
-python scripts/render_remotion.py <slug> overlay --transparent   # → overlay.mov (alpha; --dur defaults to talking_head length)
+python scripts/render_hyperframes.py <slug> overlay --transparent   # → overlay.mov (alpha; --dur defaults to talking_head length)
 python scripts/check_overlay.py <slug>                            # must PASS
 ```
 Segments MUST be disjoint from every cutaway window (the checker enforces a ≥0.2s gap) and the
@@ -165,7 +176,7 @@ framings, both set by LOOKING at a frame (each look frames the presenter differe
 - **6a. Main crop (`avatar_crop_x`):** the 16:9 avatar becomes a 1080-wide vertical crop. Pick
   the x where the face is centered with headroom and gesture/shoulders at the bottom:
   `ffmpeg -y -ss 2 -i talking_head.mp4 -vf "scale=-2:1920,crop=1080:1920:1420:0" -frames:v 1 _qc/crop.png`.
-  Reference: a tight close-up look may need ~1420; a wider/desk look ~1030; 1166 = center. Update `spec.json`.
+  Typical values: 1166 = center; a presenter framed off-center needs a few hundred px either way. Update `spec.json`.
 - **6b. PiP framing (`pip`) — DO NOT SKIP:** the circular PiP during b-roll must read as the presenter
   head-and-shoulders, CENTERED, at a consistent zoom on every video — its own face-centered
   crop of the RAW avatar (independent of `avatar_crop_x`).
@@ -195,7 +206,7 @@ by default; skip only if the user asks for no music/SFX.
   phone notification → `notif`; the CTA card appearing → `whoosh_impact`/`swipe`). Add each as
   `{file,t,vol}` to `spec["sfx"]`, SFX vol ~**0.26-0.36**.
 - **Timing comes from the b-roll, not guesses:** for each cutaway READ its scene timeline (GSAP
-  `broll/<scene>.html` `window.__tl`, or the Remotion content beats), take the event's
+  `broll/<scene>.html` `window.__tl`, or the HyperFrames template's `*At` beat keys), take the event's
   position-in-scene, and add the scene's `start` from `spec` → that is the SFX `t`.
 - **ALWAYS verify:** `python scripts/check_sfx.py <slug>` prints the peak level in a window at
   each placement (should be clearly audible) and silence (~-90 dB) in the gaps, so every effect
@@ -219,14 +230,17 @@ accent pill, chevron, caption above it). Confirm 1080x1920 + audio (`ffprobe`).
   you added SFX, confirm timing once more with `check_sfx.py`, and that the music sits quietly
   under the VO. Clean up temp QC frames, `_pip/`, the Playwright `broll/_vid_*` dirs, and any
   `_gen*.py` / `_*.txt` scratch.
-- **Deliver to the launch directory (REQUIRED):** copy the master out to the folder the skill
-  was launched from (step 0), named `<slug>.mp4`:
-  `cp "projects/<slug>/final.mp4" "<launch-dir>/<slug>.mp4"`. That copy IS the deliverable;
-  `projects/<slug>/final.mp4` stays in the engine as the internal master. Always do this, even
-  when the launch directory is the engine root. Never leave the deliverable only inside an
-  engine `projects/` folder when the skill was not launched there.
-- Report the **launch-directory path** (`<launch-dir>/<slug>.mp4`), the duration, and which
-  avatar look ran.
+- **Deliver to the `Final Videos/` folder (REQUIRED):** every finished video goes in ONE place
+  — a `Final Videos/` folder in the launch directory (step 0; create if missing) — named
+  **`<Title> - final.mp4`**, where `<Title>` is a short human-readable Title-Case name from the
+  video's topic/hook (e.g. "Out of Sight, Out of Business"), NOT the kebab slug:
+  `mkdir -p "<launch-dir>/Final Videos" && cp "projects/<slug>/final.mp4" "<launch-dir>/Final Videos/<Title> - final.mp4"`.
+  That copy IS the deliverable; `projects/<slug>/final.mp4` stays in the engine as the internal
+  master. Always do this, even when the launch directory is the engine root. If that title file
+  already exists (a new version of the same topic), add a distinguisher (`<Title> (v2) - final.mp4`)
+  so nothing is overwritten.
+- Report the delivered path (`<launch-dir>/Final Videos/<Title> - final.mp4`), the duration, and
+  which avatar look ran.
 
 ## Locked style (keep every video consistent)
 - 9:16 1080x1920, 30fps, ~14 Mbps, ~45-60s.
@@ -241,7 +255,7 @@ accent pill, chevron, caption above it). Confirm 1080x1920 + audio (`ffprobe`).
 - Colors / logo / font / CTA all from `brand.json`. No em dashes. Outcome-first voice.
 
 ## Avatars & voice
-`config/avatars.json` holds the Avatar-V-eligible looks (motion looks only; non-motion
+`config/avatars.json` holds your Avatar-V-eligible looks (motion looks only; non-motion
 groups are excluded because Avatar V needs a motion cross-reference). Rotation advances every
 render (`rotation_state.json`). Voice + `motion_prompt` come from `config/settings.json`.
 Refresh the pool with `python scripts/build_avatar_pool.py` if HeyGen looks change.
@@ -249,18 +263,20 @@ Refresh the pool with `python scripts/build_avatar_pool.py` if HeyGen looks chan
 ## Notes & gotchas
 - Render the avatar in the background early; author b-roll + write `spec.json` while it runs.
   Generate `music.mp3` and the `sfx/` library in parallel too (both quick ElevenLabs calls).
-- B-roll + avatar overlays are **Remotion** (`scripts/render_remotion.py`; templates + rules in
-  the skill's `references/remotion-scene-contract.md`); the GSAP `capture_scene.py` path is the
-  fallback. **Never launch Remotion Studio** — it renders headlessly. On this Windows-on-ARM
-  machine the wrapper renders via a portable x64 Node (`<x64-node-dir>`) + system
-  Chrome automatically (`REMOTION_NODE_X64` overrides the node path).
+- B-roll + avatar overlays are **HyperFrames** (`scripts/render_hyperframes.py`; templates +
+  rules in the skill's `references/hyperframes-scene-contract.md`); the GSAP `capture_scene.py`
+  path is the fallback. It renders headlessly and runs **native arm64** — no x64-Node shim
+  (that was a Remotion constraint; Remotion is retired). `npx hyperframes preview` inside
+  `projects/<slug>/hf/<scene>/` gives a live scrubbable Studio for one-scene iteration.
 - SFX timing MUST come from the scene timeline (+ the scene `start`), never eyeballed; always
   confirm with `check_sfx.py`.
 - To re-time or re-brand, edit `spec.json` / `brand.json` and re-run `make_captions.py` +
   `make_final.py` (fast; no re-render of VO/avatar/b-roll).
-- New Remotion template: add `remotion/src/templates/<Name>.tsx` (props `{brand, content}`, use
-  `withBrand`, `fontStack`, `SafeZone`), register it in `remotion/src/Root.tsx` with a
-  kebab-case id, and add the id to `TEMPLATE_TO_COMP` in `scripts/render_remotion.py`.
+- New HyperFrames template: add `hyperframes/templates/<id>.html` (copy `big-stat.html` as the
+  reference) and add the id to `TEMPLATE_IDS` in `scripts/render_hyperframes.py`. Two rules that
+  bite: read `HF` only from your own inline build script (external scripts run BEFORE the
+  injected data block, so eager reads silently get template defaults), and register the timeline
+  with the literal `window.__timelines["scene"] = tl;` (lint is static and rejects a helper).
 - OPTIONAL "punch-in" intro (not default): a fast face→full-frame zoom-out in the first ~0.5s
   with a radial speed-blur on the borders + a `deep_boom`/`whoosh_impact` hit — a ffmpeg
   post-effect on `final.mp4`. Add only when the user asks for a zoom/punch intro.

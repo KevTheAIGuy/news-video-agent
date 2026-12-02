@@ -1,0 +1,366 @@
+<!doctype html>
+<!-- lead-inbox — "Done for you": engagement pills pop, then New Lead DMs slide into an
+     inbox and a NEW LEADS counter ticks up (key beat = firstLeadAt, default 2.18s,
+     the moment the counter hits 1).
+     content: { headlineAccent, headlineRest, counterLabel:[a,b],
+                leads:[{initial,name,msg}], pills:[...], firstLeadAt? }
+     1:1 port of remotion/src/templates/LeadInbox.tsx.
+
+     TWO ANCHOR SETS, ONE CARD.
+     9x16  stacked: headline across the top, counter chip top-right, pills scattered
+           down the sides, phone centred. Phone ends at y~1290 so the caption band
+           (1340-1440) and the bottom-left PiP stay clear.
+     16x9  an L. The left column (x 96..856) carries the headline, the counter chip
+           under it and the pills in a staggered row, all bottoming out near y=574 so
+           they clear the speaker PiP corner that starts at y=610. The inbox becomes a
+           WIDE panel down the right (890..1824, y 76..936), ending above the 940-1020
+           caption band. Rows are wide there, so the cards get more padding and gap
+           rather than smaller type: the card type already sits at the legibility floor
+           and the panel gives it 902px of inner width against the phone's 568. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      #root { position: relative; overflow: hidden; }
+      #root * { box-sizing: border-box; }
+
+      /* Geometry (left/top/width/height) is set from JS; type + spacing from vars. */
+      #glow {
+        position: absolute; left: 50%; width: var(--glow); height: var(--glow);
+        border-radius: 50%; transform: translate(-50%, -50%); opacity: 0;
+      }
+
+      #head { position: absolute; opacity: 0; }
+      #hl { font-size: var(--fs-hl); font-weight: 800; letter-spacing: 3px; line-height: 1.05; }
+      #rule { width: 140px; height: 7px; border-radius: 4px; }
+
+      #counter {
+        position: absolute; opacity: 0;
+        display: flex; align-items: center; gap: 18px;
+        border-radius: 22px; padding: 14px 26px;
+      }
+      #count {
+        font-size: var(--fs-count); font-weight: 800; line-height: 1;
+        min-width: 52px; text-align: center;
+      }
+      #clabel { font-size: var(--fs-clabel); font-weight: 700; letter-spacing: 1px; line-height: 1.15; }
+      #clabel span { display: block; }
+
+      .pill {
+        position: absolute; opacity: 0;
+        display: flex; align-items: center; gap: 14px;
+        border-radius: 999px; padding: 14px 26px;
+        font-size: var(--fs-pill); font-weight: 800;
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+      }
+      .pill i { width: 30px; height: 30px; border-radius: 50%; flex: 0 0 auto; }
+
+      #phone {
+        position: absolute; border-radius: 60px; padding: 16px;
+        transform-origin: 50% 25%; opacity: 0;
+      }
+      #screen { position: relative; width: 100%; height: 100%; border-radius: 46px; overflow: hidden; }
+
+      #status {
+        position: absolute; top: 0; left: 0; width: 100%; height: 56px;
+        display: flex; align-items: flex-end; justify-content: space-between;
+        padding: 0 32px 8px; font-size: 28px; font-weight: 700;
+      }
+      #dots { display: flex; gap: 6px; align-items: center; }
+      #dots span { width: 9px; height: 9px; border-radius: 50%; background: #5A6678; }
+
+      #apphead {
+        position: absolute; top: 56px; left: 0; width: 100%;
+        padding: 18px 28px 14px; display: flex; align-items: center;
+      }
+      #inbox { font-size: 34px; font-weight: 800; }
+      #live {
+        margin-left: auto; display: flex; align-items: center; gap: 9px;
+        font-size: 28px; font-weight: 700;
+      }
+      #livedot { width: 13px; height: 13px; border-radius: 50%; flex: 0 0 auto; }
+
+      #cards {
+        position: absolute; top: var(--cards-top); left: var(--cards-x); right: var(--cards-x);
+        display: flex; flex-direction: column; gap: var(--card-gap);
+      }
+      .card {
+        border-radius: 20px; padding: var(--card-pad); display: flex; gap: var(--card-gutter);
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); opacity: 0;
+      }
+      .av {
+        flex: 0 0 auto; width: var(--av); height: var(--av); border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 32px; font-weight: 800;   /* color set from C.text in JS */
+      }
+      .body { flex: 1; min-width: 0; }
+      .row { display: flex; align-items: center; }
+      .nm { font-size: 34px; font-weight: 800; }
+      .now { margin-left: auto; color: #64748B; font-size: 28px; font-weight: 700; }
+      .msg { color: #A7B3C4; font-size: 28px; font-weight: 500; margin-top: 6px; line-height: 1.25; }
+      .badge {
+        display: inline-flex; align-items: center; gap: 8px; margin-top: var(--badge-top);
+        font-size: 28px; font-weight: 800; padding: 6px 14px; border-radius: 11px;
+      }
+      .badge i { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="glow"></div>
+
+      <div id="head">
+        <div id="hl"><span id="hla"></span> <span id="hlr"></span></div>
+        <div id="rule"></div>
+      </div>
+
+      <div id="counter">
+        <div id="count">0</div>
+        <div id="clabel"><span id="cl1"></span><span id="cl2"></span></div>
+      </div>
+
+      <div id="phone">
+        <div id="screen">
+          <div id="status">
+            <div>9:41</div>
+            <div id="dots"><span></span><span></span><span></span></div>
+          </div>
+          <div id="apphead">
+            <div id="inbox">Inbox</div>
+            <div id="live"><span id="livedot"></span>Live</div>
+          </div>
+          <div id="cards"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C, F = HF.font, RED = HF.SEMANTIC.red;
+        var px = HF.px, pick = HF.pick;
+        var c = Object.assign({
+          headlineAccent: "DONE",
+          headlineRest: "FOR YOU",
+          counterLabel: ["NEW", "LEADS"],
+          leads: [
+            { initial: "S", name: "Sarah M.", msg: "Hi! Do you take new clients?" },
+            { initial: "M", name: "Mike R.", msg: "Interested. Can you call me?" },
+            { initial: "D", name: "Dana K.", msg: "Loved your post, DM me a quote" }
+          ],
+          pills: ["+24", "+9", "+1"],
+          firstLeadAt: 2.18
+        }, HF.content);
+        var $ = function (id) { return document.getElementById(id); };
+
+        /* ---- the branched numbers, in one place ------------------------------
+           Headline type comes down 0.81x in landscape (78px against the 44 floor).
+           The card type does NOT: it already sits at the legibility floor and the
+           landscape panel is wider than the vertical phone, not shorter. The extra
+           room goes into padding, gutters and gaps so three wide rows fill it. */
+        var rs = document.documentElement.style;
+        rs.setProperty("--glow", px(900, 1100));
+        rs.setProperty("--fs-hl", px(96, 78));            // headline_min 56 / 44
+        rs.setProperty("--fs-count", px(60, 52));
+        rs.setProperty("--fs-clabel", px(28, 26));        // label_min 28 / 24
+        rs.setProperty("--fs-pill", px(30, 30));
+        rs.setProperty("--cards-top", px(170, 166));
+        rs.setProperty("--cards-x", px(22, 26));
+        rs.setProperty("--card-gap", px(12, 26));
+        rs.setProperty("--card-pad", pick("16px 20px", "20px 30px"));
+        rs.setProperty("--card-gutter", px(16, 24));
+        rs.setProperty("--av", px(68, 76));
+        rs.setProperty("--badge-top", px(12, 14));
+
+        var leads = (c.leads || []).slice(0, 3);
+        var pills = (c.pills || []).slice(0, 3);
+        var t0 = typeof c.firstLeadAt === "number" ? c.firstLeadAt : 2.18;
+        // card slides land 0.48s before the counter tick they belong to
+        var slideAt = leads.map(function (_, i) { return t0 - 0.48 + i * 1.15; });
+        var ticks = leads.map(function (_, i) { return t0 + i * 1.15; });
+
+        Object.assign($("root").style, {
+          background: "radial-gradient(120% 90% at 50% 28%, #141C2B 0%, " +
+                      C.dark_bg + " 60%, #070A11 100%)",
+          fontFamily: F, color: C.text
+        });
+        $("glow").style.top = px(820, 470);
+        $("glow").style.background =
+          "radial-gradient(circle, " + HF.rgba(C.accent, 0.34) + " 0%, " +
+          HF.rgba(C.accent, 0.12) + " 40%, " + HF.rgba(C.dark_bg, 0) + " 70%)";
+
+        /* headline — full-width and centred when the frame is tall; a left-column
+           heading when it is wide and the inbox sits beside it instead of below. */
+        Object.assign($("head").style, {
+          top: px(156, 108), left: px(0, 96),
+          width: px(HF.width, 760), textAlign: pick("center", "left")
+        });
+        $("hla").textContent = c.headlineAccent || "";
+        $("hla").style.color = C.accent;
+        $("hlr").textContent = c.headlineRest || "";
+        $("rule").style.margin = pick("22px auto 0", "22px 0 0");
+        $("rule").style.background = "linear-gradient(90deg, " + C.accent + ", " + C.accent2 + ")";
+
+        // NEW LEADS chip: top-right of a tall frame, under the headline in a wide one
+        var SH_WEAK = "0 16px 44px " + HF.rgba(C.accent, 0.35);
+        var SH_STRONG = "0 16px 64px " + HF.rgba(C.accent, 0.75);
+        var chip = $("counter");
+        Object.assign(chip.style, {
+          top: px(336, 300),
+          right: pick("78px", "auto"), left: pick("auto", "96px"),
+          background: C.card, border: "2px solid " + C.accent, boxShadow: SH_WEAK
+        });
+        $("count").style.color = C.accent2;
+        $("clabel").style.color = C.mist;
+        $("cl1").textContent = (c.counterLabel || [])[0] || "";
+        $("cl2").textContent = (c.counterLabel || [])[1] || "";
+        $("cl2").style.color = "#64748B";
+
+        /* engagement pills. Vertical scatters them down both sides of the phone.
+           Landscape runs them as a staggered row across the left column, bottoming
+           out near y=556 so they clear the PiP corner that starts at y=610. */
+        var pillPos = pick(
+          [{ left: "60px", top: "548px" },
+           { right: "60px", top: "648px" },
+           { left: "78px", top: "772px" }],
+          [{ left: "96px", top: "470px" },
+           { left: "340px", top: "504px" },
+           { left: "584px", top: "470px" }]
+        );
+        var pillEls = pills.map(function (p, i) {
+          var el = HF.el("div", "pill", Object.assign({
+            background: C.card, border: "1px solid #313845", color: C.mist
+          }, pillPos[i]));
+          el.appendChild(HF.el("i", null, {
+            background: i === 0 ? HF.rgba(RED, 0.9) : C.accent2
+          }));
+          el.appendChild(document.createTextNode(String(p)));
+          $("root").insertBefore(el, $("phone"));
+          return el;
+        });
+
+        /* the inbox chassis: a tall narrow phone in 9x16; a wide 924x852 panel pinned
+           to the right safe edge in 16x9, ending above the caption band. */
+        Object.assign($("phone").style, {
+          left: px(240, 890), top: px(432, 76),
+          width: px(600, 934), height: px(858, 860),
+          background: "#1B1E25", border: "3px solid #2C313B",
+          boxShadow: "0 50px 130px rgba(0,0,0,0.62), 0 0 0 10px #0F1218, 0 0 90px " +
+                     HF.rgba(C.accent, 0.2)
+        });
+        $("screen").style.background = "#101319";
+        $("status").style.color = "#9AA6B6";
+        $("live").style.color = C.accent2;
+        $("livedot").style.background = C.accent;
+
+        // lead cards
+        var cardEls = leads.map(function (ld, i) {
+          var avc = [C.accent2, C.accent, "#5B7FB8"][i % 3];
+          var card = HF.el("div", "card", {
+            background: "#20242C", border: "1px solid #2C323D"
+          });
+          card.appendChild(HF.el("div", "av", {
+            color: C.text,
+            background: "linear-gradient(135deg, " + avc + ", " + HF.rgba(avc, 0.7) + ")",
+            boxShadow: "0 0 0 3px " + HF.rgba(C.accent2, 0.25)
+          }, ld.initial));
+
+          var body = HF.el("div", "body");
+          var row = HF.el("div", "row");
+          row.appendChild(HF.el("div", "nm", null, ld.name));
+          row.appendChild(HF.el("div", "now", null, "now"));
+          body.appendChild(row);
+          body.appendChild(HF.el("div", "msg", null, ld.msg));
+
+          var badge = HF.el("div", "badge", {
+            background: HF.rgba(C.accent, 0.16),
+            border: "1px solid " + HF.rgba(C.accent, 0.55),
+            color: C.accent2
+          });
+          badge.appendChild(HF.el("i", null, { background: C.accent }));
+          badge.appendChild(document.createTextNode("New Lead"));
+          body.appendChild(badge);
+
+          card.appendChild(body);
+          $("cards").appendChild(card);
+          return card;
+        });
+
+        var tl = gsap.timeline({ paused: true });
+
+        tl.fromTo($("head"), { opacity: 0, y: 24 },
+          { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 0);
+        tl.fromTo($("glow"), { opacity: 0 },
+          { opacity: 1, duration: 0.75, ease: "power2.out" }, 0.05);
+        // the panel arrives from the side it lives on: up in 9x16, in from the right in 16x9
+        tl.fromTo($("phone"),
+          { opacity: 0, y: pick(46, 0), x: pick(0, 54), scale: 0.9 },
+          { opacity: 1, y: 0, x: 0, scale: 1, duration: 0.78, ease: "power3.out" }, 0.12);
+        tl.fromTo(chip, { opacity: 0, y: -16, scale: 0.92 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "back.out(1.7)" }, 0.6);
+
+        pillEls.forEach(function (el, i) {
+          tl.fromTo(el, { opacity: 0, y: 40, scale: 0.6 },
+            { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: "back.out(1.7)" },
+            0.85 + i * 0.2);
+          // pills recede (they do not leave) once the inbox becomes the subject.
+          // ponytail: .to, NOT a second .fromTo — a fromTo immediate-renders its from-state
+          // at build time, so {opacity:1} here would win over the entrance tween's
+          // {opacity:0} and leave the pill visible from frame 0, then flicker at 0.85s.
+          tl.to(el, { opacity: 0.34, duration: 0.6, ease: "none" }, 2.6);
+        });
+
+        cardEls.forEach(function (el, i) {
+          tl.fromTo(el, { opacity: 0, y: -90, scale: 0.96 },
+            { opacity: 1, y: 0, scale: 1, duration: 0.7, ease: "power3.out" }, slideAt[i]);
+        });
+
+        // counter pops + the chip glow strengthens on every tick, settling bright
+        var num = $("count");
+        ticks.forEach(function (t) {
+          tl.fromTo(num, { scale: 0.82 },
+            { scale: 1, duration: 0.5, ease: "back.out(2.2)" }, t);
+          tl.fromTo(chip, { boxShadow: SH_WEAK },
+            { boxShadow: SH_STRONG, duration: 0.5, ease: "power2.out" }, t);
+        });
+
+        // the displayed count is a pure function of timeline position (seek-safe)
+        var clock = { t: 0 };
+        tl.to(clock, {
+          t: HF.dur, duration: HF.dur, ease: "none",
+          onUpdate: function () {
+            var n = 0;
+            for (var i = 0; i < ticks.length; i++) if (clock.t >= ticks[i]) n++;
+            num.textContent = String(n);
+          }
+        }, 0);
+
+        // "Live" dot heartbeat — finite, and lands back on scale 1 before the scene ends
+        var HALF = 0.3665; // matches |sin(frame/7)| in the source at 30fps
+        var cycles = Math.floor(Math.max(0, HF.dur - 0.95) / HALF);
+        if (cycles % 2) cycles -= 1;
+        if (cycles >= 2) {
+          tl.to($("livedot"), {
+            scale: 1.4, duration: HALF, ease: "sine.inOut",
+            repeat: cycles - 1, yoyo: true
+          }, 0.9);
+        }
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

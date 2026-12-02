@@ -1,0 +1,223 @@
+<!doctype html>
+<!-- stat-compare — a before-to-after two-number card with a delta.
+     content: { title?, before:{value,label,prefix?,suffix?}, after:{value,label,prefix?,suffix?},
+                delta?, decimals? }
+     9x16: dim "before" number -> chevron drawn DOWN -> hero "after" number -> delta pill.
+     16x9: the same three parts read LEFT TO RIGHT, with a long horizontal chevron between
+           them, which is the natural reading order for a wide frame.
+     One card, two anchor sets: only the numbers that genuinely differ are branched with
+     HF.px / HF.pick. Both numbers use HF.countUp, so every value is a pure function of
+     timeline position. Entrances only; the last frame is the settled state. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      #root { position: relative; overflow: hidden; }
+      #glow { position: absolute; inset: 0; }
+      #wrap {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        /* padding is set from JS: the bottom reserve differs per ratio */
+        box-sizing: border-box;
+      }
+      #title { text-align: center; font-weight: 700; line-height: 1.1; }
+      .num { line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+      .lab { text-transform: uppercase; font-weight: 700; letter-spacing: 4px; }
+      /* The one structural switch: the row stacks in 9x16 and runs across in 16x9. */
+      #row { display: flex; align-items: center; justify-content: center; }
+      #beforeCol { display: flex; flex-direction: column; align-items: center; }
+      #arrow { display: flex; align-items: center; justify-content: center; }
+      #stem { border-radius: 4px; }
+      #head { transform: rotate(45deg); }
+      #afterRow { display: flex; align-items: center; justify-content: center; }
+      #afterCol { display: flex; flex-direction: column; align-items: center; }
+      #delta {
+        font-weight: 700; padding: 14px 30px; border-radius: 999px;
+        white-space: nowrap; margin-left: 30px;
+      }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="glow"></div>
+      <div id="wrap">
+        <div id="title"></div>
+        <div id="row">
+          <div id="beforeCol">
+            <div id="beforeVal" class="num">0</div>
+            <div id="beforeLab" class="lab"></div>
+          </div>
+          <div id="arrow">
+            <div id="stem"></div>
+            <div id="head"></div>
+          </div>
+          <div id="afterRow">
+            <div id="afterCol">
+              <div id="afterVal" class="num">0</div>
+              <div id="afterLab" class="lab"></div>
+            </div>
+            <div id="delta"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C;
+        var V = HF.vertical;
+        var D = {
+          title: "",
+          before: { value: 12, label: "Before", prefix: "", suffix: "" },
+          after: { value: 340, label: "After", prefix: "", suffix: "" },
+          delta: "", decimals: 0
+        };
+        var c = Object.assign({}, D, HF.content);
+        c.before = Object.assign({}, D.before, c.before);
+        c.after = Object.assign({}, D.after, c.after);
+        var dec = c.decimals || 0;
+
+        document.getElementById("root").style.background = C.dark_bg;
+        // Glow follows the stack, which sits higher in the frame in landscape.
+        document.getElementById("glow").style.backgroundImage =
+          "radial-gradient(circle at 50% " + HF.pick("56%", "38%") + ", " +
+          HF.rgba(C.accent, 0.24) + ", transparent 58%)";
+
+        var $ = function (id) { return document.getElementById(id); };
+
+        /* Both ratios reserve the bottom of the frame for the speaker PiP and the burned
+           caption band, so the stack centres in what is left. 9x16 keeps the shipped
+           570px reserve; 16x9 reserves 340px, which lands the stack bottom near y=560 —
+           comfortably above pip_y_min 610 even when the title wraps to two lines. */
+        $("wrap").style.padding = HF.pick("150px 60px 570px", "60px 96px 340px");
+
+        var title = $("title");
+        if (c.title) {
+          Object.assign(title.style, {
+            fontFamily: HF.font, color: C.text,
+            fontSize: HF.px(58, 52),
+            // A wide frame gives the headline room to stay on one line.
+            maxWidth: HF.px(900, 1500),
+            marginBottom: HF.px(56, 46)
+          });
+          title.textContent = c.title;
+        } else {
+          title.style.display = "none";
+        }
+
+        // The row is the whole ratio switch: stacked in 9x16, left-to-right in 16x9.
+        Object.assign($("row").style, {
+          flexDirection: HF.pick("column", "row"), width: "100%"
+        });
+
+        var beforeVal = $("beforeVal");
+        Object.assign(beforeVal.style, {
+          fontFamily: HF.font, fontSize: HF.px(120, 114), color: HF.rgba(C.mist, 0.6)
+        });
+
+        var beforeLab = $("beforeLab");
+        Object.assign(beforeLab.style, {
+          fontFamily: HF.font, fontSize: HF.px(32, 30),
+          color: HF.rgba(C.mist, 0.6), marginTop: HF.px(18, 16)
+        });
+        beforeLab.textContent = c.before.label;
+
+        /* Chevron: a stem that draws into a rotated corner. It carries the before -> after
+           read, so it turns with the layout — down the frame in 9x16, across it in 16x9,
+           where it also stretches long to use the horizontal room. */
+        var arrow = $("arrow");
+        arrow.style.flexDirection = HF.pick("column", "row");
+        // The landscape lift aligns the chevron with the numbers rather than the labels.
+        arrow.style.margin = HF.pick("44px 0 38px", "0 90px 48px");
+        Object.assign($("stem").style, {
+          width: HF.px(8, 420), height: HF.px(92, 8),
+          background: HF.rgba(C.accent2, 0.85)
+        });
+        var head = $("head");
+        var hw = HF.px(52, 48), hb = HF.px(10, 9);
+        Object.assign(head.style, {
+          width: hw, height: hw,
+          // borderRight + borderBottom points the rotated corner down; + borderTop points
+          // it right. Same 45deg rotation, one border swapped.
+          borderRight: hb + " solid " + C.accent2,
+          borderBottom: V ? hb + " solid " + C.accent2 : "none",
+          borderTop: V ? "none" : hb + " solid " + C.accent2,
+          marginTop: HF.px(-30, 0), marginLeft: HF.px(0, -28)
+        });
+
+        var afterVal = $("afterVal");
+        Object.assign(afterVal.style, {
+          fontFamily: HF.font, fontSize: HF.px(170, 162), color: C.accent
+        });
+
+        var delta = $("delta");
+        if (c.delta) {
+          Object.assign(delta.style, {
+            fontFamily: HF.font, fontSize: HF.px(42, 38), color: C.accent,
+            border: "3px solid " + C.accent, background: HF.rgba(C.accent, 0.14),
+            // lifts the pill off the label line so it sits beside the hero number
+            marginBottom: HF.px(54, 46)
+          });
+          delta.textContent = c.delta;
+        } else {
+          delta.style.display = "none";
+        }
+
+        var afterLab = $("afterLab");
+        Object.assign(afterLab.style, {
+          fontFamily: HF.font, fontSize: HF.px(32, 30), color: C.mist,
+          marginTop: HF.px(22, 20)
+        });
+        afterLab.textContent = c.after.label;
+
+        var tl = gsap.timeline({ paused: true });
+
+        if (c.title) tl.from(title, { y: -28, opacity: 0, duration: 0.6, ease: "power3.out" }, 0.15);
+
+        tl.from(beforeVal, { scale: 0.86, opacity: 0, duration: 0.5, ease: "back.out(1.4)" }, 0.4);
+        HF.countUp(tl, beforeVal, {
+          to: c.before.value, decimals: dec,
+          prefix: c.before.prefix || "", suffix: c.before.suffix || "", duration: 0.9
+        }, 0.45);
+        tl.from(beforeLab, { y: 14, opacity: 0, duration: 0.45, ease: "power2.out" }, 1.0);
+
+        // The stem draws along its own axis, so the wipe follows the layout too.
+        tl.from($("stem"), Object.assign({ duration: 0.45, ease: "power2.inOut" },
+          V ? { scaleY: 0, transformOrigin: "top center" }
+            : { scaleX: 0, transformOrigin: "left center" }), 1.3);
+        tl.from(head, { scale: 0, opacity: 0, duration: 0.35, ease: "back.out(2)" }, 1.68);
+
+        // The hero number arrives from the direction the chevron just travelled.
+        tl.from(afterVal, Object.assign({ opacity: 0, duration: 0.55, ease: "expo.out" },
+          V ? { y: 46 } : { x: 46 }), 1.9);
+        HF.countUp(tl, afterVal, {
+          to: c.after.value, decimals: dec,
+          prefix: c.after.prefix || "", suffix: c.after.suffix || "", duration: 1.4
+        }, 1.95);
+        tl.from(afterLab, { y: 18, opacity: 0, duration: 0.5, ease: "power2.out" }, 2.65);
+
+        // Pill snaps in 0.25s AFTER the after-number finishes counting (1.95 + 1.4 = 3.35).
+        if (c.delta) {
+          tl.from(delta, { scale: 0.55, opacity: 0, duration: 0.42, ease: "back.out(2.2)" }, 3.6);
+        }
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

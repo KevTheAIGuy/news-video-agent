@@ -1,19 +1,22 @@
 #!/usr/bin/env python
-"""Step 8 - Compose the branded vertical cut for <project> from spec.json:
+"""Step 8 - Compose the branded cut for <project> from spec.json, at the ratio
+spec["ratio"] names (9x16 by default, 16x9 optional - every number comes from ratios.py):
 full-bleed avatar + b-roll cutaways (cross dissolve) + circular speaker PiP during
 cutaways + brand CTA card + (optional) corner watermark + burned karaoke captions.
 
 Branding comes from the project's brand.json (via brandlib). If a brand has no logo,
 the corner watermark is skipped and the CTA card shows no logo, but the brand colors are
-still used everywhere. If there is no brand.json at all, the default brand is used.
+still used everywhere. If there is no brand.json at all, config/brand_default.json is used.
 Usage: python make_final.py <project>"""
 import os, sys, json, subprocess
 from PIL import Image, ImageDraw, ImageFont
 from brandlib import load_brand, hex2rgb
+import ratios
 SYS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def proj(p): return p if os.path.isabs(p) else os.path.join(SYS, "projects", p)
 PROJ = proj(sys.argv[1])
 spec = json.load(open(os.path.join(PROJ, "spec.json")))
+R = ratios.from_spec(spec); W, H = ratios.wh(R)   # every frame number below comes from here
 B = load_brand(PROJ, SYS); C = B["colors"]; LOGO = B["logo"]
 brolls = spec["brolls"]; CTA_START = spec["cta_start"]; DUR = spec["duration"]
 CROPX = spec.get("avatar_crop_x", 1166)   # x-offset of the 1080-wide vertical crop (center the face)
@@ -23,28 +26,32 @@ CARD = hex2rgb(C["card"]) + (242,)
 MIST = hex2rgb(C["mist"]) + (255,)
 GEN = os.path.join(PROJ, "_assets"); os.makedirs(GEN, exist_ok=True)
 
-# circle mask + accent ring
-D = 360
-m = Image.new("L", (D, D), 0); ImageDraw.Draw(m).ellipse([5, 5, D - 5, D - 5], fill=255)
+# circle mask + accent ring. The 5px/4px insets were tuned against the 360px vertical
+# PiP, so they scale with the diameter instead of staying literal.
+PIP = R["pip"]; D = PIP["d"]
+mi = int(round(D * 5 / 360.0)); ri = int(round(D * 4 / 360.0))
+m = Image.new("L", (D, D), 0); ImageDraw.Draw(m).ellipse([mi, mi, D - mi, D - mi], fill=255)
 MASK = os.path.join(GEN, "mask.png"); m.save(MASK)
-rg = Image.new("RGBA", (D, D), (0, 0, 0, 0)); ImageDraw.Draw(rg).ellipse([4, 4, D - 4, D - 4], outline=ACCENT, width=10)
+rg = Image.new("RGBA", (D, D), (0, 0, 0, 0)); ImageDraw.Draw(rg).ellipse([ri, ri, D - ri, D - ri], outline=ACCENT, width=PIP["ring_w"])
 RING = os.path.join(GEN, "ring.png"); rg.save(RING)
 
 # brand CTA card
 def font(sz, bold=True):
     return ImageFont.truetype("C:/Windows/Fonts/" + ("arialbd.ttf" if bold else "arial.ttf"), sz)
-CW, CH = 1080, 650
+T = R["cta"]
+CW, CH = T["cw"], T["ch"]
 cta = Image.new("RGBA", (CW, CH), (0, 0, 0, 0)); dc = ImageDraw.Draw(cta)
-cx0, cy0, cx1, cy1 = 48, 28, CW - 48, CH - 28
-dc.rounded_rectangle([cx0, cy0 + 12, cx1, cy1 + 12], radius=46, fill=(0, 0, 0, 95))
-dc.rounded_rectangle([cx0, cy0, cx1, cy1], radius=46, fill=CARD)
-dc.rounded_rectangle([cx0, cy0, cx1, cy1], radius=46, outline=(212, 222, 236, 70), width=2)
+cx0, cy0, cx1, cy1 = T["pad_x"], T["pad_y"], CW - T["pad_x"], CH - T["pad_y"]
+RAD = T["radius"]
+dc.rounded_rectangle([cx0, cy0 + T["shadow_dy"], cx1, cy1 + T["shadow_dy"]], radius=RAD, fill=(0, 0, 0, 95))
+dc.rounded_rectangle([cx0, cy0, cx1, cy1], radius=RAD, fill=CARD)
+dc.rounded_rectangle([cx0, cy0, cx1, cy1], radius=RAD, outline=(212, 222, 236, 70), width=2)
 
 # top line: optional logo mark + optional wordmark (two-tone list, single string, or none)
-fw = font(54)
+fw = font(T["f_wordmark"])
 mk = None
 if LOGO:
-    mk = Image.open(LOGO).convert("RGBA"); mh = 84
+    mk = Image.open(LOGO).convert("RGBA"); mh = T["logo_h"]
     mk = mk.resize((int(mk.width * mh / mk.height), mh))
 wm = B.get("wordmark")
 wm_parts = []
@@ -56,38 +63,51 @@ wm_w = sum(dc.textlength(t, font=fw) for t, _ in wm_parts)
 has_top = (mk is not None) or bool(wm_parts)
 ly = cy0 + 52
 if has_top:
-    gap = 16 if (mk is not None and wm_parts) else 0
+    gap = T["logo_gap"] if (mk is not None and wm_parts) else 0
     total = (mk.width if mk else 0) + gap + wm_w
     lx = (CW - total) / 2
     if mk is not None:
-        cta.alpha_composite(mk, (int(lx), int(ly - 16)))
+        cta.alpha_composite(mk, (int(lx), int(ly + T["logo_dy"])))
     tx = lx + ((mk.width + gap) if mk else 0)
     for t, col in wm_parts:
         dc.text((tx, ly), t, font=fw, fill=col); tx += dc.textlength(t, font=fw)
-    py0 = ly + 134
+    py0 = ly + T["top_block_h"]
 else:
-    py0 = cy0 + 96
-fb = font(50); pill_w, pill_h = 740, 128; px0 = (CW - pill_w) // 2
-dc.rounded_rectangle([px0, py0, px0 + pill_w, py0 + pill_h], radius=64, fill=ACCENT)
+    py0 = cy0 + T["no_top_offset"]
+fb = font(T["f_button"]); pill_w, pill_h = T["pill_w"], T["pill_h"]; px0 = (CW - pill_w) // 2
+dc.rounded_rectangle([px0, py0, px0 + pill_w, py0 + pill_h], radius=T["pill_radius"], fill=ACCENT)
 btn = B["cta"]["headline"]; bb = dc.textbbox((0, 0), btn, font=fb)
 dc.text(((CW - (bb[2] - bb[0])) / 2, py0 + (pill_h - (bb[3] - bb[1])) / 2 - bb[1]), btn, font=fb, fill=TEXTC)
-fs = font(38); sub = B["cta"]["sub"]; sb = dc.textbbox((0, 0), sub, font=fs); sy = py0 + pill_h + 34
+fs = font(T["f_sub"]); sub = B["cta"]["sub"]; sb = dc.textbbox((0, 0), sub, font=fs); sy = py0 + pill_h + T["sub_dy"]
 dc.text(((CW - (sb[2] - sb[0])) / 2, sy), sub, font=fs, fill=MIST)
-chx, chy = CW / 2, sy + 86
-dc.line([(chx - 32, chy), (chx, chy + 32), (chx + 32, chy)], fill=ACCENT, width=12, joint="curve")
+chx, chy = CW / 2, sy + T["chev_dy"]
+dc.line([(chx - T["chev_dx"], chy), (chx, chy + T["chev_h"]), (chx + T["chev_dx"], chy)],
+        fill=ACCENT, width=T["chev_w"], joint="curve")
 CTA = os.path.join(GEN, "cta_card.png"); cta.save(CTA)
-CTA_Y = 1040
+CTA_Y = T["y"]
 
 AV = os.path.join(PROJ, "talking_head.mp4"); BR = os.path.join(PROJ, "broll")
-base_crop = f"scale=-2:1920,crop=1080:1920:{CROPX}:0"
+base_crop = ratios.base_filter(R, CROPX)   # landscape needs no crop, so CROPX is unused there
 parts = [f"[0:v]{base_crop},setsar=1,fps=30[base]"]
 prev = "base"; inputs = ["-i", AV]; idx = 1; pip_terms = []
-for b in brolls:
+for i, b in enumerate(brolls):
     s = b["start"]; e = s + b["dur"]
+    nxt = brolls[i + 1] if i + 1 < len(brolls) else None
+    contig_next = nxt is not None and abs(nxt["start"] - e) < 0.30
     inputs += ["-i", os.path.join(BR, b["file"])]
-    parts.append(f"[{idx}:v]fps=30,format=yuva420p,setpts=PTS-STARTPTS+{s}/TB,"
-                 f"fade=t=in:st={s}:d=0.25:alpha=1,fade=t=out:st={e-0.25}:d=0.25:alpha=1[bv{idx}]")
-    parts.append(f"[{prev}][bv{idx}]overlay=0:0:eof_action=pass:enable='between(t,{s},{e})'[ov{idx}]")
+    if contig_next:
+        # The next cutaway begins exactly where this one ends. Don't fade back to the
+        # avatar in between (that briefly flashes the full-screen avatar). Instead hold
+        # this cutaway's last frame and let the next one cross-dissolve in ON TOP of it,
+        # so the transition goes scene -> scene with no avatar showing through.
+        ee = e + 0.25
+        parts.append(f"[{idx}:v]fps=30,format=yuva420p,tpad=stop_mode=clone:stop_duration=0.3,"
+                     f"setpts=PTS-STARTPTS+{s}/TB,fade=t=in:st={s}:d=0.25:alpha=1[bv{idx}]")
+        parts.append(f"[{prev}][bv{idx}]overlay=0:0:eof_action=pass:enable='between(t,{s},{ee})'[ov{idx}]")
+    else:
+        parts.append(f"[{idx}:v]fps=30,format=yuva420p,setpts=PTS-STARTPTS+{s}/TB,"
+                     f"fade=t=in:st={s}:d=0.25:alpha=1,fade=t=out:st={e-0.25}:d=0.25:alpha=1[bv{idx}]")
+        parts.append(f"[{prev}][bv{idx}]overlay=0:0:eof_action=pass:enable='between(t,{s},{e})'[ov{idx}]")
     prev = f"ov{idx}"; pip_terms.append(f"between(t,{s},{e})"); idx += 1
 cta_i = idx; inputs += ["-loop", "1", "-framerate", "30", "-i", CTA]; idx += 1
 mask_i = idx; inputs += ["-loop", "1", "-framerate", "30", "-i", MASK]; idx += 1
@@ -98,17 +118,23 @@ if LOGO:
 # Circular PiP, accent ring. Preferred: spec["pip"]={size,x,y} crops a face-centered
 # head-and-shoulders square straight from the RAW avatar, so the PiP is consistently
 # framed on every look (set + verified with scripts/preview_pip.py). Fallback (no pip
-# in spec): the old fixed crop off the base-cropped frame.
+# in spec): the old fixed crop off the base-cropped frame. Optional spec["pip"]["src"]
+# names an alternate project file to crop from (multicam projects: ALWAYS the main
+# head-on angle, never the side or the composed cut).
 pip = spec.get("pip")
 if pip:
-    parts.append(f"[0:v]crop={pip['size']}:{pip['size']}:{pip['x']}:{pip['y']},fps=30,scale=360:360,setsar=1[pipsq]")
+    pip_in = "0:v"
+    if pip.get("src"):
+        pip_i = idx; inputs += ["-i", os.path.join(PROJ, pip["src"])]; idx += 1
+        pip_in = f"{pip_i}:v"
+    parts.append(f"[{pip_in}]crop={pip['size']}:{pip['size']}:{pip['x']}:{pip['y']},fps=30,scale={D}:{D},setsar=1[pipsq]")
 else:
-    parts.append(f"[0:v]{base_crop},fps=30,crop=960:960:65:30,scale=360:360,setsar=1[pipsq]")
+    parts.append(f"[0:v]{base_crop},fps=30,{PIP['fallback_crop']},scale={D}:{D},setsar=1[pipsq]")
 parts.append(f"[pipsq][{mask_i}:v]alphamerge[pipc]")
 parts.append(f"[pipc][{ring_i}:v]overlay=0:0[pipr]")
 pip_en = "+".join(pip_terms) if pip_terms else "0"
-parts.append(f"[{prev}][pipr]overlay=56:1470:enable='{pip_en}'[withpip]"); prev = "withpip"
-# Optional transparent motion-graphic overlay over the talking head (a Remotion alpha
+parts.append(f"[{prev}][pipr]overlay={PIP['x']}:{PIP['y']}:enable='{pip_en}'[withpip]"); prev = "withpip"
+# Optional transparent motion-graphic overlay over the talking head (a HyperFrames alpha
 # render, e.g. step titles / keyword badges / progress bar). Composited above the
 # avatar+cutaways+PiP but below the CTA card and captions. It is authored transparent
 # outside its beats and its segments are disjoint from cutaway windows (check_overlay.py),
@@ -120,12 +146,13 @@ if ov_cfg and ov_cfg.get("file") and os.path.exists(os.path.join(PROJ, ov_cfg["f
     parts.append(f"[{prev}][ovl]overlay=0:0:eof_action=pass[withov]"); prev = "withov"
 parts.append(f"[{cta_i}:v]format=rgba,fade=t=in:st={CTA_START}:d=0.35:alpha=1[ctaf]")
 parts.append(f"[{prev}][ctaf]overlay=x=0:"
-             f"y='{CTA_Y}+if(lt(t,{CTA_START}+0.5),(1-(t-{CTA_START})/0.5)*130,0)':"
+             f"y='{CTA_Y}+if(lt(t,{CTA_START}+0.5),(1-(t-{CTA_START})/0.5)*{T['slide']},0)':"
              f"enable='between(t,{CTA_START},{DUR})'[vc]")
 last_v = "vc"
 if LOGO:
-    parts.append(f"[{mark_i}:v]scale=-1:96[wm]")
-    parts.append("[vc][wm]overlay=46:54[vw]")
+    WM = R["watermark"]
+    parts.append(f"[{mark_i}:v]scale=-1:{WM['h']}[wm]")
+    parts.append(f"[vc][wm]overlay={WM['x']}:{WM['y']}[vw]")
     last_v = "vw"
 parts.append(f"[{last_v}]subtitles=captions.ass[vout]")
 
@@ -165,7 +192,7 @@ cmd = ["ffmpeg", "-y"] + inputs + ["-filter_complex", fc, "-map", "[vout]", "-ma
        "-t", str(DUR), "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
        "-maxrate", "14M", "-bufsize", "28M", "-pix_fmt", "yuv420p",
        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", OUT]
-print(f"brand={B.get('name') or 'default (no logo)'}  logo={'yes' if LOGO else 'no'}  "
+print(f"ratio={R['name']} {W}x{H}  brand={B.get('name') or 'default (no logo)'}  logo={'yes' if LOGO else 'no'}  "
       f"music={'yes' if music_cfg else 'no'}  sfx={len(sfx_list)}  inputs:", len(inputs)//2, "parts:", len(parts))
 r = subprocess.run(cmd, cwd=PROJ, capture_output=True, text=True)
 print("OK " + OUT if r.returncode == 0 else "FFMPEG ERR\n" + r.stderr[-3000:])

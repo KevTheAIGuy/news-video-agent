@@ -1,0 +1,221 @@
+<!doctype html>
+<!-- versus — two-column comparison card (A vs B) split by a hairline with a VS chip.
+     content: { title?, left:{label,points:[]}, right:{label,points:[]}, verdict? }
+     Left is the weaker side (mist, dimmed, dash bullets); right is the winner
+     (accent label, full-brightness points, CSS-drawn green checks). Entrances only. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      * { box-sizing: border-box; }
+      #root { position: relative; overflow: hidden; }
+      #glow { position: absolute; inset: 0; }
+      #winGlow { position: absolute; inset: 0; opacity: 0; }
+      #wrap {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+      }
+      #title { text-align: center; font-weight: 800; line-height: 1.1; }
+      #cols { position: relative; display: flex; align-items: stretch; width: 100%; }
+      #divider { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; }
+      #vs {
+        position: absolute; left: 50%; top: 50%; border-radius: 999px;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 800; letter-spacing: 3px;
+      }
+      .col { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; }
+      .lab { font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
+      .row { display: flex; align-items: flex-start; }
+      .mk { flex: 0 0 44px; height: 50px; position: relative; }
+      .dash { position: absolute; left: 0; top: 23px; width: 26px; height: 5px; border-radius: 3px; }
+      .tick {
+        position: absolute; left: 4px; top: 5px; width: 16px; height: 30px;
+        border-right: 6px solid; border-bottom: 6px solid;
+        transform: rotate(42deg);
+      }
+      .tx { flex: 1 1 auto; line-height: 1.25; font-weight: 600; }
+      #verdict { border-radius: 999px; font-weight: 800; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="glow"></div>
+      <div id="winGlow"></div>
+      <div id="wrap">
+        <div id="title"></div>
+        <div id="cols">
+          <div class="col" id="colL"><div class="lab" id="labL"></div></div>
+          <div class="col" id="colR"><div class="lab" id="labR"></div></div>
+          <div id="divider"></div>
+          <div id="vs">VS</div>
+        </div>
+        <div id="verdict"></div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C, F = HF.font, $ = function (id) { return document.getElementById(id); };
+        var d = {
+          title: "",
+          left: { label: "Before", points: ["Slow", "Manual", "Costly"] },
+          right: { label: "After", points: ["Fast", "Automatic", "Cheap"] },
+          verdict: ""
+        };
+        var u = HF.content || {};
+        var c = Object.assign({}, d, u);
+        c.left = Object.assign({}, d.left, u.left || {});
+        c.right = Object.assign({}, d.right, u.right || {});
+
+        // ponytail: 2-4 a side is the designed range; clamp instead of reflowing the card.
+        function pts(o, fb) {
+          var a = (o.points && o.points.length ? o.points : fb).slice(0, 4);
+          return a.length ? a : fb;
+        }
+        var lp = pts(c.left, d.left.points), rp = pts(c.right, d.right.points);
+
+        /* Ratio anchors. Vertical is the constrained frame: two columns inside 1080px
+           of width, so the card takes the whole width and spends its slack on height.
+           Landscape is the generous one, but its generosity is horizontal only: 1080px
+           of height, of which the bottom third is spoken for (PiP below y=610 on the
+           left, burned captions at 940-1020). So the card stays centred and clears
+           both by ending its columns above the PiP line, then drops the verdict low
+           and centre where the PiP cannot reach it. Everything not listed here is
+           identical in both ratios. */
+        var S = HF.SAFE;
+        Object.assign($("wrap").style, {
+          paddingTop: HF.px(170, S.top),
+          paddingLeft: HF.px(S.side, S.side),
+          paddingRight: HF.px(S.side, S.side),
+          // Reserve for the PiP + caption band. Sized so a full 4-a-side card lands
+          // with its columns finishing just above pip_y_min and its verdict well
+          // clear of caption_band, with no void opening up in the middle.
+          paddingBottom: HF.px(520, 290)
+        });
+        // Vertical spends its full 960px of column width; landscape does NOT widen to
+        // 1728, because short rows in a 860px column leave a hole beside the divider.
+        // It takes 1240 and keeps the two blocks reading as one unit.
+        $("cols").style.maxWidth = HF.px(1080, 1240);
+
+        $("root").style.background = C.dark_bg;
+        $("glow").style.backgroundImage =
+          "radial-gradient(circle at " + HF.pick("50% 34%", "50% 38%") + ", " +
+          HF.rgba(C.accent, 0.2) + ", transparent 58%)";
+        $("winGlow").style.backgroundImage =
+          ("radial-gradient(circle at " + HF.pick("76% 50%", "70% 58%") + ", " +
+          HF.rgba(C.accent2, 0.16) + ", transparent 46%)");
+
+        var title = $("title");
+        if (c.title) {
+          Object.assign(title.style, {
+            fontFamily: F, fontSize: HF.px(72, 58), color: C.text,
+            marginBottom: HF.px(66, 40), maxWidth: HF.px(940, 1280)
+          });
+          title.textContent = c.title;
+        } else {
+          title.style.display = "none";
+        }
+
+        Object.assign($("divider").style, {
+          background: HF.rgba(C.mist, 0.16), transformOrigin: "50% 0%"
+        });
+        var chip = HF.pick(112, 96);
+        Object.assign($("vs").style, {
+          fontFamily: F, fontSize: HF.px(34, 30), color: C.mist, background: C.card,
+          border: "2px solid " + HF.rgba(C.mist, 0.14),
+          width: chip + "px", height: chip + "px",
+          margin: (-chip / 2) + "px 0 0 " + (-chip / 2) + "px"
+        });
+
+        // A wider frame can afford a wider trench either side of the divider.
+        var gap = HF.px(76, 88);
+        $("colL").style.paddingRight = gap;
+        $("colR").style.paddingLeft = gap;
+
+        var labCss = { fontFamily: F, fontSize: HF.px(48, 40), marginBottom: HF.px(42, 32) };
+        Object.assign($("labL").style, labCss, { color: C.mist, opacity: 0.5 });
+        $("labL").textContent = c.left.label || d.left.label;
+        Object.assign($("labR").style, labCss, { color: C.accent });
+        $("labR").textContent = c.right.label || d.right.label;
+
+        function row(col, text, win) {
+          // Landscape type is smaller, so the rows open up to keep the column the
+          // same visual weight -- and four of them still finish above the PiP line.
+          var r = HF.el("div", "row", { marginBottom: HF.px(40, 44) });
+          var mk = HF.el("span", "mk");
+          var g = HF.el("span", win ? "tick" : "dash");
+          if (win) { g.style.borderColor = HF.SEMANTIC.green; }
+          else { g.style.background = HF.rgba(C.mist, 0.32); }
+          mk.appendChild(g);
+          var tx = HF.el("span", "tx", {
+            fontFamily: F, fontSize: HF.px(46, 42),
+            color: win ? C.text : C.mist, opacity: win ? 1 : 0.55
+          }, text);
+          r.appendChild(mk); r.appendChild(tx);
+          col.appendChild(r);
+          return { mk: mk, tx: tx };
+        }
+        var L = lp.map(function (t) { return row($("colL"), t, false); });
+        var R = rp.map(function (t) { return row($("colR"), t, true); });
+
+        var verdict = $("verdict");
+        if (c.verdict) {
+          Object.assign(verdict.style, {
+            fontFamily: F, fontSize: HF.px(42, 40), color: C.text, background: C.accent,
+            padding: HF.px(28, 28) + " " + HF.px(58, 76),
+            marginTop: HF.px(72, 56), maxWidth: HF.px(920, 1240)
+          });
+          verdict.textContent = c.verdict;
+        } else {
+          verdict.style.display = "none";
+        }
+
+        var tl = gsap.timeline({ paused: true });
+        if (c.title) tl.from(title, { y: -26, opacity: 0, duration: 0.6, ease: "power3.out" }, 0.15);
+        tl.from($("divider"), { scaleY: 0, duration: 0.62, ease: "power2.inOut" }, 0.55);
+        tl.from($("vs"), { scale: 0, opacity: 0, duration: 0.5, ease: "back.out(2)" }, 1.32);
+
+        tl.fromTo($("labL"), { x: -22, opacity: 0 },
+          { x: 0, opacity: 0.5, duration: 0.5, ease: "power2.out" }, 1.5);
+        L.forEach(function (r, i) {
+          var at = 1.74 + i * 0.14;
+          tl.from(r.mk, { scaleX: 0, opacity: 0, duration: 0.34, ease: "power1.out" }, at);
+          tl.fromTo(r.tx, { x: -18, opacity: 0 },
+            { x: 0, opacity: 0.55, duration: 0.5, ease: "power2.out" }, at);
+        });
+
+        var rStart = 1.74 + L.length * 0.14 + 0.5;
+        tl.from($("labR"), { x: 22, opacity: 0, duration: 0.5, ease: "power3.out" }, rStart - 0.2);
+        R.forEach(function (r, i) {
+          var at = rStart + i * 0.15;
+          tl.from(r.tx, { x: 20, opacity: 0, duration: 0.5, ease: "power3.out" }, at);
+          // The check lands after its word has finished arriving, never with it.
+          tl.from(r.mk, { scale: 0, opacity: 0, duration: 0.4, ease: "back.out(3)" }, at + 0.5);
+        });
+
+        var settled = rStart + (R.length - 1) * 0.15 + 0.9;
+        tl.to($("winGlow"), { opacity: 1, duration: 0.85, ease: "sine.out" }, settled - 0.35);
+        if (c.verdict) {
+          tl.from(verdict, { y: 26, scale: 0.86, opacity: 0, duration: 0.6, ease: "back.out(1.4)" },
+            settled + 0.12);
+        }
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,145 @@
+<!doctype html>
+<!-- quote — a pull-quote card: big accent quote glyph, the line, then the attribution.
+     content: { text, attribution? }
+     1:1 port of remotion/src/templates/Quote.tsx (springIn at frames 4 / 16 / 34 @30fps
+     -> 0.13s / 0.53s / 1.13s). Entrances only; the scene ends on its settled state. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      #root { position: relative; overflow: hidden; }
+      #glow { position: absolute; inset: 0; }
+      #wrap {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        box-sizing: border-box;   /* padding is set from the ratio's safe zone in JS */
+      }
+      #col { display: flex; flex-direction: column; align-items: center; }
+      #mark { margin-bottom: 10px; line-height: 0; flex: none; }
+      #text { text-align: center; font-weight: 700; line-height: 1.25; }
+      #attr { text-align: center; }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="glow"></div>
+      <div id="wrap">
+        <div id="mark"></div>
+        <div id="col">
+          <div id="text"></div>
+          <div id="attr"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C, c = Object.assign(
+          { text: "This changed how we work, full stop.", attribution: "A happy customer" },
+          HF.content
+        );
+
+        document.getElementById("root").style.background = C.dark_bg;
+        document.getElementById("glow").style.backgroundImage =
+          "radial-gradient(circle at 50% 30%, " + HF.rgba(C.accent, 0.2) + ", transparent 55%)";
+
+        /* Safe zone from the ratio, not a literal. Landscape gets a deeper bottom pad so
+           the centred block lifts clear of the burned-caption band (940-1020), which sits
+           well inside a 1080-tall frame. Vertical's band is far below the centred block,
+           so its own safe bottom is enough. */
+        var S = HF.SAFE, wrap = document.getElementById("wrap");
+        wrap.style.padding =
+          S.top + "px " + S.side + "px " +
+          HF.pick(S.bottom, HF.height - HF.EXCLUDE.caption_band[0]) + "px";
+
+        // ponytail: static SVG string, no user data interpolated — same path as lib/icons.tsx Quote
+        var mark = document.getElementById("mark");
+        var markSize = HF.pick(140, 150);   // landscape sets it beside the line, so it can stay display-size
+        mark.innerHTML =
+          '<svg width="' + markSize + '" height="' + markSize +
+          '" viewBox="0 0 24 24"><path fill="' + C.accent +
+          '" d="M9.13 8.32C7.6 9 6.5 10.2 6.5 12c.34-.1.69-.15 1-.15 1.38 0 2.5 1.12 2.5 2.5' +
+          'S8.88 16.85 7.5 16.85 5 15.73 5 14.35V13c0-3.04 1.6-5.3 4.13-6.32l.5 1.64zm8 0C15.6 9 ' +
+          '14.5 10.2 14.5 12c.34-.1.69-.15 1-.15 1.38 0 2.5 1.12 2.5 2.5s-1.12 2.5-2.5 2.5-2.5-1.12' +
+          '-2.5-2.5V13c0-3.04 1.6-5.3 4.13-6.32l.5 1.64z"/></svg>';
+
+        var text = document.getElementById("text");
+        // Landscape has ~half the height but nearly twice the width: type comes down a
+        // notch (both floors clear) while the measure goes much wider, so the same quote
+        // runs at two or three wide lines instead of four narrow ones.
+        Object.assign(text.style, {
+          fontFamily: HF.font, fontSize: HF.px(60, 52), color: C.text,
+          width: HF.px(920, 1430)   // a fixed measure, so the block's bounds centre predictably
+        });
+        text.textContent = c.text;
+
+        /* THE shape difference. Vertical stacks glyph over line over name down a tall
+           frame. Landscape has 1080px of height and 1920 of width, so the same stack
+           would float as a small island: the glyph moves beside the line instead and
+           the quote runs wide at two lines, which is a landscape composition rather
+           than a portrait one turned sideways. */
+        if (!HF.vertical) {
+          // The gap is wide on purpose: it pushes the text column clear of the PiP
+          // strip (x < 410), so only the glyph, which sits well above the PiP's top
+          // edge, is ever inside it.
+          Object.assign(wrap.style, { flexDirection: "row", gap: "120px" });
+          mark.style.marginBottom = "0px";
+          document.getElementById("col").style.alignItems = "flex-start";
+          text.style.textAlign = "left";
+        }
+
+        var attr = document.getElementById("attr");
+        if (c.attribution) {
+          Object.assign(attr.style, {
+            fontFamily: HF.font, fontSize: HF.px(38, 32), color: C.mist,
+            marginTop: HF.px(36, 26), opacity: 0.85,
+            textAlign: HF.pick("center", "left")
+          });
+          // House style bans em-dashes in every medium, on-screen text included.
+          // The attribution reads fine unprefixed; pass your own separator if you want one.
+          attr.textContent = c.attribution;
+        } else {
+          attr.style.display = "none";
+        }
+
+        // springIn(damping 200) is overdamped — no overshoot, so power2.out matches it.
+        var tl = gsap.timeline({ paused: true });
+        tl.from(mark, { scale: 0, opacity: 0, duration: 0.8, ease: "power2.out" }, 0.13);
+        tl.from(text, { y: 30, opacity: 0, duration: 0.8, ease: "power2.out" }, 0.53);
+        if (c.attribution) {
+          tl.from(attr, { opacity: 0, duration: 0.7, ease: "power2.out" }, 1.13);
+        }
+        tl.set({}, {}, HF.dur);
+
+        /* The one check on the branch above: whatever the two ratios ended up doing,
+           the settled block has to sit outside this ratio's PiP corner and caption
+           band. Warns rather than throws, so a long quote still renders. */
+        [mark, text, attr].forEach(function (n) {
+          if (n.style.display === "none") return;
+          var r = n.getBoundingClientRect();
+          if (HF.collides(r.left, r.top, r.width, r.height)) {
+            console.warn("quote: #" + n.id + " collides with the " + HF.R.name +
+              " PiP/caption zone", r.left, r.top, r.width, r.height);
+          }
+        });
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

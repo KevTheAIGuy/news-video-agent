@@ -10,8 +10,8 @@ counter alarm, a wipe/transition, a cursor click, a success/lead toast, a notifi
 the CTA card appearing, and (if you added the optional zoom intro) the opening punch.
 Usage: python gen_sfx.py <project> [name1 name2 ...]   (no names = whole library)"""
 import os, sys, json, urllib.request, urllib.error, ssl
-ctx = ssl.create_default_context()
 import _env; _env.load()  # auto-load repo-root .env if present
+ctx = ssl.create_default_context()
 EL = os.environ["ELEVENLABS_API_KEY"]
 SYS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def proj(p): return p if os.path.isabs(p) else os.path.join(SYS, "projects", p)
@@ -28,6 +28,9 @@ LIB = {
  "success":       ("A bright positive success chime, a pleasant uplifting notification ding that confirms success, short", 1.2),
  "notif":         ("A phone notification alert ding with a short subtle buzz vibration, modern message arrival sound, short", 1.2),
  "pop":           ("A soft modern UI pop for a small element or chip appearing on screen, clean, very short", 0.5),
+ # the short kit's five (short-kit/template/plan.json): impact, air, click, success, swipe
+ "impact":        ("A short punchy cinematic hit for a word slamming onto the screen: a tight low thump with a crisp transient, no music, no whoosh", 0.7),
+ "air":           ("A quick soft airy whoosh as a graphic moves fast across the screen, light and clean, no impact", 0.6),
 }
 names = sys.argv[2:] or list(LIB.keys())
 for name in names:

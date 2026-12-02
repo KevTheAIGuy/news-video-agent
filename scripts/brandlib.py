@@ -1,8 +1,8 @@
 """Shared brand loader for the pipeline.
 
 Each project may have its own brand.json (written at scaffold time from a brand guide,
-or the no-logo default). If absent, falls back to the no-logo default brand. Brand drives:
-accent color (captions active word, PiP ring, CTA pill +
+or the no-logo default). If absent, falls back to config/brand_default.json
+(no logo, neutral premium palette). Brand drives: accent color (captions active word, PiP ring, CTA pill +
 chevron), the CTA card (wordmark / logo / button text / colors), and the corner watermark
 (only shown when a logo is present).
 """
@@ -23,7 +23,7 @@ def hex2ass(h):
 def load_brand(PROJ, SYS):
     p = os.path.join(PROJ, "brand.json")
     if not os.path.exists(p):
-        p = os.path.join(SYS, "config", "brand_default.json")   # no-logo default
+        p = os.path.join(SYS, "config", "brand_default.json")
     b = json.load(open(p, encoding="utf-8"))
     b.setdefault("name", None)
     b.setdefault("wordmark", None)

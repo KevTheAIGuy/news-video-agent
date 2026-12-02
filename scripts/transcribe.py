@@ -3,8 +3,8 @@
 (word-level timings used for captions + b-roll/avatar timing).
 Usage: python transcribe.py <project>"""
 import os, sys, json, uuid, urllib.request, ssl
-ctx = ssl.create_default_context()
 import _env; _env.load()  # auto-load repo-root .env if present
+ctx = ssl.create_default_context()
 EL = os.environ["ELEVENLABS_API_KEY"]
 SYS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def proj(p): return p if os.path.isabs(p) else os.path.join(SYS, "projects", p)

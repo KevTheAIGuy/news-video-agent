@@ -1,0 +1,127 @@
+<!doctype html>
+<!-- kinetic-title — pill kicker + big centred headline + mist subtitle over a branded glow.
+     content: { kicker?, title, subtitle? }
+     1:1 port of remotion/src/templates/KineticTitle.tsx (springIn delays 4/14/26 frames
+     @30fps -> 0.13s / 0.47s / 0.87s). Entrances only; ends on the settled state.
+     One card, two anchor sets: only the type scale, the safe padding, the two max-widths
+     and the glow centre branch. The layout itself is identical in both ratios. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; }
+      #root { position: relative; overflow: hidden; }
+      #glow { position: absolute; inset: 0; }
+      #wrap {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        box-sizing: border-box;
+      }
+      #kicker {
+        font-weight: 700; letter-spacing: 3px; text-transform: uppercase;
+        border-radius: 999px; white-space: nowrap;
+      }
+      #title { font-weight: 800; text-align: center; line-height: 1.06; }
+      #subtitle { text-align: center; }
+    </style>
+  </head>
+  <body>
+    <!--__HF_DATA__-->
+    <script src="gsap.min.js"></script>
+    <script src="hf.js"></script>
+
+    <div
+      id="root"
+      data-composition-id="scene"
+      data-start="0"
+      data-duration="__HF_DURATION__"
+      data-width="__HF_WIDTH__"
+      data-height="__HF_HEIGHT__"
+      data-track-index="0"
+    >
+      <div id="glow"></div>
+      <div id="wrap">
+        <div id="kicker"></div>
+        <div id="title"></div>
+        <div id="subtitle"></div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var C = HF.C, c = Object.assign(
+          { kicker: "", title: "Big idea, said simply", subtitle: "" },
+          HF.content
+        );
+
+        document.getElementById("root").style.background = C.dark_bg;
+        document.getElementById("glow").style.backgroundImage =
+          "radial-gradient(circle at 50% " + HF.pick("38%", "31%") + ", " +
+          HF.rgba(C.accent, 0.22) + ", transparent 55%)";
+
+        /* Vertical centres inside its own safe zone.
+
+           The bound that matters here is the CAPTION BAND, not the PiP. This card is
+           centre-aligned, so its text sits around the middle of the frame and never
+           reaches the PiP's bottom-left corner (x < pip_x_max). Reserving the full width
+           below the PiP costs 470px of a 1080px landscape frame and leaves the headline
+           stranded in the top third with dead space under it.
+
+           Portrait keeps its own safe bottom, which is already verified and clear of both
+           regions in a 1920-tall frame. */
+        var S = HF.SAFE;
+        var wrap = document.getElementById("wrap");
+        wrap.style.padding = S.top + "px " + S.side + "px " +
+          HF.pick(S.bottom, Math.max(S.bottom, HF.height - HF.EXCLUDE.caption_band[0] + 20)) + "px";
+
+        var kicker = document.getElementById("kicker");
+        if (c.kicker) {
+          Object.assign(kicker.style, {
+            fontFamily: HF.font, fontSize: HF.px(32, 30), color: C.text, background: C.accent,
+            padding: HF.px(12, 10) + " " + HF.px(28, 24),
+            marginBottom: HF.px(36, 30)
+          });
+          kicker.textContent = c.kicker;
+        } else {
+          kicker.style.display = "none";
+        }
+
+        var title = document.getElementById("title");
+        Object.assign(title.style, {
+          fontFamily: HF.font, fontSize: HF.px(84, 78), color: C.text,
+          // Landscape has the horizontal room, so the headline gets a wider measure
+          // rather than the same column with a smaller face.
+          maxWidth: HF.px(960, 1520)
+        });
+        title.textContent = c.title;
+
+        var subtitle = document.getElementById("subtitle");
+        if (c.subtitle) {
+          Object.assign(subtitle.style, {
+            fontFamily: HF.font, fontSize: HF.px(42, 38), color: C.mist,
+            marginTop: HF.px(28, 24), opacity: 0.85, maxWidth: HF.px(900, 1240)
+          });
+          subtitle.textContent = c.subtitle;
+        } else {
+          subtitle.style.display = "none";
+        }
+
+        // springIn(damping 200) is overdamped -> no overshoot; power3.out over ~0.8s matches.
+        var tl = gsap.timeline({ paused: true });
+        if (c.kicker) {
+          tl.from(kicker, { scale: 0, opacity: 0, duration: 0.75, ease: "power3.out" }, 0.13);
+        }
+        tl.from(title, { y: HF.pick(40, 32), opacity: 0, duration: 0.8, ease: "power3.out" }, 0.47);
+        if (c.subtitle) {
+          // ponytail: fromTo, not from — the settled opacity is 0.85 (matches `s * 0.85`).
+          tl.fromTo(subtitle, { y: HF.pick(24, 18), opacity: 0 },
+            { y: 0, opacity: 0.85, duration: 0.75, ease: "power3.out" }, 0.87);
+        }
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["scene"] = tl;
+      })();
+    </script>
+  </body>
+</html>

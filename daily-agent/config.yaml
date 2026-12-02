@@ -1,0 +1,77 @@
+heygen:
+  avatar_id: "YOUR_HEYGEN_AVATAR_ID"   # legacy Stage 3 only; `ainews heygen list` shows yours
+  voice_id: "YOUR_HEYGEN_VOICE_ID"     # legacy Stage 3 only
+  character_type: "talking_photo"                  # "avatar" (motion) or "talking_photo" (animated photo)
+  engine: digital_twin
+  aspect_ratio: 9x16
+  prefer_alpha: true
+
+brand:
+  primary: "#1E3A8A"
+  accent:  "#C9A227"
+  ink:     "#111827"
+  paper:   "#FFFFFF"
+  caption_highlight: "#C9A227"
+  font_display: "Geist"
+  font_body:    "Inter"
+  wordmark_text: "Your Brand"
+  logo_path: "hyperframes_project/assets/logo.png"
+
+voice:
+  presenter_name: "Your Name"        # who speaks the script
+  brand_name: "Your Brand"           # the channel or personal brand
+  opener: ""                         # optional exact first words, e.g. "Hey, it's Sam here" (blank = free hook)
+  banned_last_word: ""               # optional word the script must never end on
+  signoff_example: "More tomorrow."
+  cta_headline: "MORE TOMORROW"
+  cta_sub: "Follow @yourhandle"
+
+video:
+  # Which route the hand-off scaffolds: "short-kit" (current: Avatar 6 cutout over designed walls,
+  # run by the shorts-video skill) or "classic" (social-media-video skill, b-roll cutaways + CTA card).
+  route: short-kit
+  # Engine root (the repo root). Blank = the folder above daily-agent/. Env AINEWS_ENGINE_ROOT overrides.
+  engine_root: ""
+
+script:
+  target_seconds: 55
+  max_seconds: 60
+  words_per_second: 2.3
+  forbidden_words: ["demystify", "solopreneurs"]
+
+captions:
+  style: chunked_pop
+  words_per_chunk_min: 2
+  words_per_chunk_max: 3
+
+publisher: blotato
+blotato:
+  brand_hashtags: ["AI", "YourBrand"]
+  captions:
+    twitter:        { max_chars: 260, hashtags: 2 }
+    linkedin:       { max_chars: 900, hashtags: 3 }
+    instagram:      { max_chars: 600, hashtags: 7 }
+    facebook:       { max_chars: 600, hashtags: 5 }
+    tiktok:         { max_chars: 150, hashtags: 5 }
+    youtube_shorts: { max_chars: 150, hashtags: 5 }
+    threads:        { max_chars: 400, hashtags: 2 }
+    bluesky:        { max_chars: 300, hashtags: 1 }
+
+airtable:
+  workspace_id_env: AIRTABLE_WORKSPACE_ID
+  base_name_format: "AINews {year}-{month:02d}"
+  table_name: "Episodes"
+
+schedule:
+  timezone: America/New_York
+  morning_cron: "30 7 * * *"
+  watcher_cron: "*/10 7-20 * * *"
+  expire_at_hour: 23
+
+behavior:
+  dry_run: false
+  heygen_poll_interval_s: 10
+  heygen_timeout_s: 900
+  retries: 3
+  retry_base_s: 2
+  final_bitrate_kbps: 4000
